@@ -100,7 +100,9 @@ jobs:
             ${{ runner.os }}-pnpm-store-
 
       - name: Regenerate lockfile specifiers
-        run: pnpm install --no-frozen-lockfile
+        # Deliberate: this job exists to regenerate a drifted lockfile, so it cannot
+        # use --frozen-lockfile. The result is committed to the PR and reviewed.
+        run: pnpm install --no-frozen-lockfile # NOSONAR
 
       - name: Push fix if lockfile changed
         env:
