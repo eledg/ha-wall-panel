@@ -80,13 +80,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     name: e2e
-    # The image the baselines are generated in (docs/e2e.md); keep its version
-    # in step with @playwright/test. A bare runner renders text slightly differently.
-    container: mcr.microsoft.com/playwright:v1.65.1-noble
     steps:
       - uses: actions/checkout@v7
       - uses: eledg/github-actions/setup-pnpm@v1
-      - run: pnpm test:e2e
+      # Runs in the Playwright image matching the lockfile's @playwright/test
+      # (the baselines are Linux ones; a bare runner renders text slightly
+      # differently). See scripts/e2e-docker.ts and docs/e2e.md.
+      - run: pnpm test:e2e:docker
       # Holds the diff images on failure, and the rendered screenshots so a
       # baseline can be taken from CI (see docs/e2e.md).
       - uses: actions/upload-artifact@v7

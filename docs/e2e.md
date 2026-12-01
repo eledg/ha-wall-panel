@@ -17,13 +17,14 @@ no token or HA. It runs in CI as the `e2e` job.
 ## Updating baselines
 
 Local macOS runs will not match the Linux baselines. After an intended UI change,
-regenerate them in the same image CI uses (the anonymous `node_modules` volume
-keeps the container's install off your host's):
+regenerate them in the same Docker image CI uses. The image version is read
+from the lockfile, so it always matches `@playwright/test`:
 
 ```sh
-docker run --rm -v "$PWD":/w -v /w/node_modules -w /w mcr.microsoft.com/playwright:v1.65.1-noble \
-  sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm test:e2e:update"
+pnpm test:e2e:docker:update
 ```
+
+`pnpm test:e2e:docker` runs the tests the same way.
 
 Without Docker, run the `e2e` job in CI, download the `playwright-report`
 artifact and copy the rendered `*-actual.png` over the baseline.
