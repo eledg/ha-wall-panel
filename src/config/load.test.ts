@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockConfig } from '@/dev/mock/config.ts';
 
+import example from '../../config.example.jsonc?raw';
 import {
   applyConfig,
   CALENDAR_COLORS,
@@ -13,8 +14,7 @@ import type { RuntimeConfig } from './config.ts';
 import { stripJsonComments } from './jsonc.ts';
 import type * as Load from './load.ts';
 // The example lives at the repo root, outside the `@` alias.
-// eslint-disable-next-line no-restricted-imports
-import example from '../../config.example.jsonc?raw';
+ 
 
 // The test setup stubs `loadConfig` for the app; these tests need the real one.
 const { loadConfig, parseConfig } =
