@@ -23,3 +23,7 @@ jobs:
         with:
           github-token: ${{ secrets.PR_PAT_TOKEN }}
           assignees: ${{ github.repository_owner }}
+          # Patch and minor bumps merge once checks pass. Only offer releases
+          # public for 7+ days, matching the Dependabot cooldown.
+          auto-merge-update-types: patch,minor
+          min-release-age-days: 7
