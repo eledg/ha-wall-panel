@@ -21,7 +21,7 @@ regenerate them in the same image CI uses (the anonymous `node_modules` volume
 keeps the container's install off your host's):
 
 ```sh
-docker run --rm -v "$PWD":/w -v /w/node_modules -w /w mcr.microsoft.com/playwright:v1.64.0-noble \
+docker run --rm -v "$PWD":/w -v /w/node_modules -w /w mcr.microsoft.com/playwright:v1.65.1-noble \
   sh -c "corepack enable && pnpm install --frozen-lockfile && pnpm test:e2e:update"
 ```
 
