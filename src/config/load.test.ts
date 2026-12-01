@@ -14,7 +14,6 @@ import type { RuntimeConfig } from './config.ts';
 import { stripJsonComments } from './jsonc.ts';
 import type * as Load from './load.ts';
 // The example lives at the repo root, outside the `@` alias.
- 
 
 // The test setup stubs `loadConfig` for the app; these tests need the real one.
 const { loadConfig, parseConfig } =
