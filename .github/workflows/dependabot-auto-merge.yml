@@ -1,0 +1,58 @@
+name: Dependabot auto-merge
+
+# Turns on GitHub auto-merge for Dependabot patch and minor PRs, so they merge
+# once the main ruleset's required checks pass. Majors are left for manual
+# review. For a grouped PR, fetch-metadata's update-type is the highest change
+# in the group, so a group containing a major is never auto-merged.
+# Dependabot's cooldown in dependabot.yml keeps brand-new releases out of
+# these PRs.
+#
+# Uses pull_request_target (not pull_request): a Dependabot-triggered
+# pull_request run gets a read-only GITHUB_TOKEN and no secrets. This job
+# never checks out or runs PR code; it only reads the PR's metadata and calls
+# the GitHub API.
+#
+# Auto-merge is enabled with PR_PAT_TOKEN, not GITHUB_TOKEN: GitHub doesn't
+# start workflow runs for events made with GITHUB_TOKEN, so the merge to main
+# wouldn't run CI, and so no release would follow.
+#
+# The job is gated on the PR's author, not the forgeable github.actor. It
+# re-runs when Dependabot itself pushes (a rebase, or a grouped PR gaining
+# another update), so auto-merge is turned off if the PR now holds a major.
+# Pushes from anyone else, such as dependabot-pr-fix.yml, are skipped.
+#
+# recreate-dependabot-on-conflict: a group PR can open already conflicting on
+# pnpm-lock.yaml when a sibling PR from the same run merged first, and
+# "@dependabot rebase" calls that up to date. The action asks Dependabot to
+# recreate it instead, once per PR.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  auto-merge:
+    # Needs this repository's PR_PAT_TOKEN secret, which forks do not have.
+    if: >-
+      github.repository == 'eledg/ha-wall-panel' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      (github.event.action != 'synchronize' || github.event.sender.login == 'dependabot[bot]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Enable auto-merge for patch and minor updates
+        uses: eledg/github-actions/enable-auto-merge@v1
+        with:
+          github-token: ${{ secrets.PR_PAT_TOKEN }}
+          pr-number: ${{ github.event.pull_request.number }}
+          update-type: ${{ steps.metadata.outputs.update-type }}
+          recreate-dependabot-on-conflict: true
