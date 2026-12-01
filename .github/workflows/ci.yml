@@ -82,7 +82,7 @@ jobs:
     name: e2e
     # The image the baselines are generated in (docs/e2e.md); keep its version
     # in step with @playwright/test. A bare runner renders text slightly differently.
-    container: mcr.microsoft.com/playwright:v1.64.0-noble
+    container: mcr.microsoft.com/playwright:v1.65.1-noble
     steps:
       - uses: actions/checkout@v7
       - uses: eledg/github-actions/setup-pnpm@v1
