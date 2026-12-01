@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { mockConfig } from '@/dev/mock/config.ts';
 
+// The example lives at the repo root, outside `src`, so `@/` can't reach it.
+// eslint-disable-next-line no-restricted-imports
 import example from '../../config.example.jsonc?raw';
 import {
   applyConfig,
