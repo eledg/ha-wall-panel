@@ -7,10 +7,11 @@ name: Dependabot auto-merge
 # Dependabot's cooldown in dependabot.yml keeps brand-new releases out of
 # these PRs.
 #
-# Uses pull_request_target (not pull_request): a Dependabot-triggered
-# pull_request run gets a read-only GITHUB_TOKEN and no secrets. This job
-# never checks out or runs PR code; it only reads the PR's metadata and calls
-# the GitHub API.
+# Uses pull_request, as GitHub's Dependabot examples do: public repositories
+# block pull_request_target by default. A Dependabot-triggered run gets only
+# Dependabot secrets, so PR_PAT_TOKEN must be a Dependabot secret as well as an
+# Actions secret (the same token under the same name). This job never checks
+# out or runs PR code; it only reads the PR's metadata and calls the GitHub API.
 #
 # Auto-merge is enabled with PR_PAT_TOKEN, not GITHUB_TOKEN: GitHub doesn't
 # start workflow runs for events made with GITHUB_TOKEN, so the merge to main
@@ -26,7 +27,7 @@ name: Dependabot auto-merge
 # "@dependabot rebase" calls that up to date. The action asks Dependabot to
 # recreate it instead, once per PR.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
