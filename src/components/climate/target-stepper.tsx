@@ -1,9 +1,11 @@
 import type { ComponentChildren } from 'preact';
 
+import { DropletIcon } from '@/components/icons/droplet-icon.tsx';
 import { MinusIcon } from '@/components/icons/minus-icon.tsx';
 import { PlusIcon } from '@/components/icons/plus-icon.tsx';
 import { Temperature } from '@/components/tiles/base/device-tile.tsx';
 import { formatTarget } from '@/lib/climate/target.ts';
+import { formatHumidity } from '@/lib/format.ts';
 
 import { ClimateButton, pulseClass, WARN } from './climate-controls.tsx';
 
@@ -12,6 +14,7 @@ export const TargetStepper = ({
   currentLabel,
   targetLabel,
   current,
+  humidity,
   target,
   min,
   max,
@@ -29,6 +32,8 @@ export const TargetStepper = ({
   targetLabel: string;
   /** The room temperature to show next to the target. */
   current: number | undefined;
+  /** The room's humidity, shown beside its temperature when known. */
+  humidity?: number;
   target: number | undefined;
   min: number;
   max: number;
@@ -60,12 +65,23 @@ export const TargetStepper = ({
   }
   return (
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div class="text-fg-dim">
-        <div class="mb-1 text-sm">{currentLabel}</div>
-        {current === undefined ? (
-          <span class="tnum text-4xl font-semibold">—</span>
-        ) : (
-          <Temperature value={formatTarget(current, step)} muted />
+      <div class="flex gap-5 text-fg-dim">
+        <div>
+          <div class="mb-1 text-sm">{currentLabel}</div>
+          {current === undefined ? (
+            <span class="tnum text-4xl font-semibold">—</span>
+          ) : (
+            <Temperature value={formatTarget(current, step)} muted />
+          )}
+        </div>
+        {humidity !== undefined && (
+          <div>
+            <div class="mb-1 text-sm">Humidity</div>
+            <span class="tnum flex items-center gap-1 text-4xl font-semibold">
+              <DropletIcon class="size-6" />
+              {formatHumidity(humidity)}
+            </span>
+          </div>
         )}
       </div>
       <div

@@ -10,6 +10,7 @@ export const Temperature = ({
   value,
   muted = false,
   matchDegree = false,
+  small = false,
 }: {
   /** Already formatted, e.g. by `formatTemp`. */
   value: string;
@@ -17,13 +18,15 @@ export const Temperature = ({
   muted?: boolean;
   /** Colour the degree symbol like the digits, not dimmed (e.g. on a lit tile). */
   matchDegree?: boolean;
+  /** A list row's reading, a size down. */
+  small?: boolean;
 }) => (
   <span
-    class={`tnum whitespace-nowrap text-4xl font-semibold ${muted ? 'text-fg-dim' : ''}`}
+    class={`tnum whitespace-nowrap font-semibold ${small ? 'text-2xl' : 'text-4xl'} ${muted ? 'text-fg-dim' : ''}`}
   >
     {value}
     <span
-      class={`relative top-[-11.5px] ml-0.5 text-xl ${matchDegree ? '' : 'text-fg-dim'}`}
+      class={`relative ml-0.5 ${small ? 'top-[-7px] text-sm' : 'top-[-11.5px] text-xl'} ${matchDegree ? '' : 'text-fg-dim'}`}
     >
       °
     </span>

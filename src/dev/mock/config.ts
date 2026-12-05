@@ -3,8 +3,22 @@ import {
   DEFAULT_WEATHER_DETAILS,
   DEFAULT_WEATHER_METRIC,
 } from '@/config/config.ts';
-import type { RuntimeConfig } from '@/config/config.ts';
+import type { HeatingRoomConfig, RuntimeConfig } from '@/config/config.ts';
 import { DOORBELL_RECENT_MIN, DOORBELL_TIMEOUT_S } from '@/config/constants.ts';
+
+/** A further heating room, with entities named as Tado Hijack names them. */
+const mockRoom = (label: string, zone: string): HeatingRoomConfig => ({
+  label,
+  entities: {
+    climate: `climate.${zone}_trv`,
+    schedule: `switch.${zone}_schedule`,
+    resume: `button.${zone}_resume_schedule`,
+    power: `sensor.${zone}_heating_power`,
+    humidity: `sensor.${zone}_humidity`,
+    nextChange: `sensor.${zone}_next_schedule_change`,
+    nextTarget: `sensor.${zone}_next_schedule_temperature`,
+  },
+});
 
 /**
  * Fixture tiles, standing in for a real `config.json` in the mock and in tests.
@@ -107,14 +121,21 @@ export const mockConfig: RuntimeConfig = {
       },
       rooms: [
         {
-          label: 'Living room',
+          label: 'Office',
           entities: {
             climate: 'climate.heating',
             schedule: 'switch.heating_schedule',
             power: 'sensor.heating_power',
             resume: 'button.heating_resume_schedule',
+            humidity: 'sensor.heating_humidity',
+            nextChange: 'sensor.heating_next_change',
+            nextTarget: 'sensor.heating_next_target',
           },
         },
+        mockRoom('Living Room', 'living_room'),
+        mockRoom('Master Bedroom', 'master_bedroom'),
+        mockRoom("Kids' Room", 'kids_room'),
+        mockRoom('Spare Room', 'spare_room'),
       ],
     },
     {
@@ -157,3 +178,20 @@ export const mockConfig: RuntimeConfig = {
   locale: 'en-GB',
   timeZone: 'Europe/London',
 };
+
+/**
+ * The fixture as a house with a single heating zone: the heating tile keeps
+ * only its first room. The mock serves it for `?rooms=one`.
+ */
+export const singleRoomConfig: RuntimeConfig = {
+  ...mockConfig,
+  tiles: mockConfig.tiles.map((tile) =>
+    tile.type === 'heating' ? { ...tile, rooms: [tile.rooms[0]] } : tile,
+  ),
+};
+
+/** The fixture the mock serves for a page URL's query string. */
+export const mockConfigFor = (search: string) =>
+  new URLSearchParams(search).get('rooms') === 'one'
+    ? singleRoomConfig
+    : mockConfig;

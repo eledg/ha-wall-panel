@@ -7,7 +7,11 @@ import { PauseIcon } from '@/components/icons/pause-icon.tsx';
 import { HeatingSheet } from '@/components/sheets/heating-sheet.tsx';
 import { heatingEntities, type TileConfig } from '@/config/config.ts';
 import { useSnapshot } from '@/hooks/use-snapshot.ts';
-import { type HeatingState, readHeating } from '@/lib/climate/heating-model.ts';
+import {
+  HEATING_STATE_LABEL,
+  type HeatingState,
+  readHeating,
+} from '@/lib/climate/heating-model.ts';
 import { formatTemp } from '@/lib/format.ts';
 import { haStore } from '@/services/ha/instance.ts';
 import type { HaStore } from '@/services/ha/store.ts';
@@ -27,17 +31,12 @@ const TONE: Record<HeatingState, DeviceTone> = {
   paused: 'neutral',
 };
 
-const STATE_LABEL: Record<HeatingState, string> = {
-  schedule: 'Schedule',
-  manual: 'Manual',
-  off: 'Off',
-  paused: 'Paused',
-};
-
 /**
- * Central heating (whole house), as in the design: the target while heating is
- * on, "Off" when not, the state (Schedule, Manual, Off or Paused) as the tile's
- * colour and status line, and a heat-waves icon that follows boiler demand alone. Tapping opens the `HeatingSheet`.
+ * The heating of the room the panel is in (the tile's first room), as in the
+ * design: the target while heating is on, "Off" when not, the state (Schedule,
+ * Manual, Off or Paused) as the tile's colour and status line, and heat waves
+ * by the room's heating power (or the boiler's demand without one). Tapping
+ * opens the `HeatingSheet`, which also reaches the other rooms.
  */
 export const HeatingTile = ({
   tile,
@@ -62,11 +61,11 @@ export const HeatingTile = ({
     status = (
       <span class="flex items-center gap-1 text-xs">
         <PauseIcon class="size-3" />
-        {STATE_LABEL.paused}
+        {HEATING_STATE_LABEL.paused}
       </span>
     );
   } else if (running) {
-    status = <span class="text-xs">{STATE_LABEL[view.state]}</span>;
+    status = <span class="text-xs">{HEATING_STATE_LABEL[view.state]}</span>;
   }
 
   let value: ComponentChildren = <div class="text-4xl font-semibold">Off</div>;

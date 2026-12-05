@@ -33,7 +33,10 @@ import {
   heatingAttributes,
   heatingFixture,
   heatingStateOf,
+  MOCK_ROOMS,
   type MockHeatingState,
+  NEXT_TARGET,
+  nextChangeAt,
   powerHistory,
   SCHEDULED_TARGET,
 } from '@/dev/mock/scenarios/heating.ts';
@@ -111,14 +114,16 @@ export type MockControls = {
   setAcOdd: (odd: boolean) => void;
   /** Whether the AC is showing odd data. */
   isAcOdd: () => boolean;
-  /** Puts the heating in one of its four display states (power × control). */
-  setHeating: (state: MockHeatingState) => void;
-  /** The heating's current display state. */
-  getHeating: () => MockHeatingState;
+  /** Puts a heating room (by index, the first by default) in one of its four display states (power × control). */
+  setHeating: (state: MockHeatingState, room?: number) => void;
+  /** A heating room's current display state. */
+  getHeating: (room?: number) => MockHeatingState;
+  /** Takes a heating room's target away, as a thermostat that reports none. */
+  clearHeatingTarget: (room?: number) => void;
   /** Whether the boiler is called for heat (home-wide). */
   setHeatingDemand: (demand: boolean) => void;
-  /** Sets the heating power in percent; demand is on above 0. */
-  setHeatingPower: (percent: number) => void;
+  /** Sets a heating room's power in percent; demand is on above 0. */
+  setHeatingPower: (percent: number, room?: number) => void;
   /** Makes the demand history fetch fail. */
   failHistory: (failing: boolean) => void;
   /** Whether the demand history fetch is set to fail. */
@@ -246,24 +251,47 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       make(room.battery, '100', { unit_of_measurement: '%' }),
     );
   }
-  const heatingIds = heatingEntities(mockTile('heating'));
-  const heating = heatingIds.climate;
-  const heatingSchedule = heatingIds.schedule;
-  const heatingDemand = heatingIds.demand;
-  const heatingPower = heatingIds.power!;
-  const fixture = heatingFixture('schedule');
-  entities.set(heating, make(heating, fixture.power, heatingAttributes()));
-  entities.set(heatingSchedule, make(heatingSchedule, fixture.schedule));
-  entities.set(heatingDemand, make(heatingDemand, 'on'));
-  entities.set(
-    heatingPower,
-    make(heatingPower, '100', { unit_of_measurement: '%' }),
+  const heatingTile = mockTile('heating');
+  /** Each room's entities with the house's, in the config's order. */
+  const heatingRooms = heatingTile.rooms.map((r) =>
+    heatingEntities(heatingTile, r),
   );
+  const heatingIds = heatingRooms[0]!;
+  const heatingDemand = heatingIds.demand;
+  heatingRooms.forEach((ids, i) => {
+    const seed = MOCK_ROOMS[i] ?? MOCK_ROOMS[0]!;
+    const fixture = heatingFixture(seed.state);
+    entities.set(
+      ids.climate,
+      make(
+        ids.climate,
+        fixture.power,
+        heatingAttributes(seed.target, seed.current),
+      ),
+    );
+    entities.set(ids.schedule, make(ids.schedule, fixture.schedule));
+    const sensors: [string | undefined, string, string?][] = [
+      [ids.power, String(seed.power), '%'],
+      [ids.humidity, String(seed.humidity), '%'],
+      [ids.nextChange, nextChangeAt(Date.now())],
+      [ids.nextTarget, String(NEXT_TARGET), '°C'],
+    ];
+    for (const [id, state, unit] of sensors) {
+      if (id)
+        entities.set(
+          id,
+          make(id, state, unit ? { unit_of_measurement: unit } : {}),
+        );
+    }
+    // Presses never change a button's state, as in HA.
+    entities.set(ids.resume, make(ids.resume, 'unknown'));
+  });
+  entities.set(heatingDemand, make(heatingDemand, 'on'));
   entities.set(heatingIds.cloud, make(heatingIds.cloud, 'on'));
-  // Presses never change a button's state, as in HA.
-  for (const id of [heatingIds.resume, heatingIds.boost]) {
-    entities.set(id, make(id, 'unknown'));
-  }
+  entities.set(heatingIds.boost, make(heatingIds.boost, 'unknown'));
+  /** The room whose climate, or resume button, is `id`. */
+  const roomOf = (id: string) =>
+    heatingRooms.findIndex((ids) => ids.climate === id || ids.resume === id);
   const door = mockTile('door').entities;
   // `unknown` is how HA shows a doorbell that hasn't rung since it restarted.
   entities.set(door.ring, make(door.ring, 'unknown', ringAttributes()));
@@ -297,35 +325,44 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
     publish();
   };
 
-  /** Sets the heating power (percent) and, with it, the demand flag, as Tado does. */
-  const setDemand = (percent: number) => {
-    entities.set(
-      heatingPower,
-      make(heatingPower, String(percent), { unit_of_measurement: '%' }),
+  /**
+   * Sets a room's heating power (percent) and, with it, the boiler's demand
+   * flag: on while any room asks for heat, as Tado does.
+   */
+  const setDemand = (percent: number, room = 0) => {
+    const power = heatingRooms[room]?.power;
+    if (power) {
+      entities.set(
+        power,
+        make(power, String(percent), { unit_of_measurement: '%' }),
+      );
+    }
+    const any = heatingRooms.some(
+      (ids) => Number(entities.get(ids.power ?? '')?.state) > 0,
     );
     entities.set(
       heatingDemand,
-      make(heatingDemand, percent > 0 ? 'on' : 'off'),
+      make(heatingDemand, percent > 0 || any ? 'on' : 'off'),
     );
   };
 
-  /** Changes the heating's power, control and target together, with one update. */
+  /** Changes a room's power, control and target together, with one update. */
   const setHeatingParts = (
     power: string,
     scheduleOn: boolean,
     target: unknown,
     demand?: boolean,
+    room = 0,
   ) => {
-    const climate = entities.get(heating);
+    const ids = heatingRooms[room]!;
+    const climate = entities.get(ids.climate);
+    // Setting `undefined` drops the target, as a thermostat that doesn't report one.
     entities.set(
-      heating,
-      make(heating, power, { ...climate?.attributes, temperature: target }),
+      ids.climate,
+      make(ids.climate, power, { ...climate?.attributes, temperature: target }),
     );
-    entities.set(
-      heatingSchedule,
-      make(heatingSchedule, scheduleOn ? 'on' : 'off'),
-    );
-    if (demand !== undefined) setDemand(demand ? 100 : 0);
+    entities.set(ids.schedule, make(ids.schedule, scheduleOn ? 'on' : 'off'));
+    if (demand !== undefined) setDemand(demand ? 100 : 0, room);
     publish();
   };
 
@@ -407,10 +444,14 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
 
   const pressButton = (id: string) => {
     if (servicesFail) return fail('service call failed');
-    if (id === heatingIds.resume) {
-      setHeatingParts('heat', true, SCHEDULED_TARGET);
+    const room = roomOf(id);
+    if (room >= 0) {
+      setHeatingParts('heat', true, SCHEDULED_TARGET, undefined, room);
     } else if (id === heatingIds.boost) {
-      setHeatingParts('heat', false, BOOST_TARGET, true);
+      // Tado boosts every room.
+      heatingRooms.forEach((_, i) =>
+        setHeatingParts('heat', false, BOOST_TARGET, true, i),
+      );
     }
     return Promise.resolve();
   };
@@ -422,20 +463,22 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
   ) => {
     if (servicesFail) return fail('service call failed');
     if (entity.state === 'unavailable') return fail('heating unavailable');
+    const room = roomOf(entity.entity_id);
     try {
       const next = applyHeatingService(
         entity.state,
         entity.attributes,
-        entities.get(heatingSchedule)?.state === 'on',
+        entities.get(heatingRooms[room]!.schedule)?.state === 'on',
         service,
         data,
       );
-      // With no heating, nothing is calling for heat.
+      // With no heating, the room isn't calling for heat.
       setHeatingParts(
         next.power,
         next.scheduleOn,
         next.target,
         next.power === 'off' ? false : undefined,
+        room,
       );
       return Promise.resolve();
     } catch (err) {
@@ -498,7 +541,8 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       const now = Date.now();
       if (entityId === heatingDemand)
         return Promise.resolve(demandHistory(now));
-      if (entityId === heatingPower) return Promise.resolve(powerHistory(now));
+      if (heatingRooms.some((ids) => ids.power === entityId))
+        return Promise.resolve(powerHistory(now));
       if (entityId === ac) return Promise.resolve(acHistory(now));
       if (entityId === roomTemp || entityId === room.humidity) {
         const reading = (id: string, fallback: number) =>
@@ -526,7 +570,7 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       if (!id || !entity) return fail(`unknown entity ${id}`);
       const input = data as Record<string, unknown> | undefined;
       if (domain === 'button' && service === 'press') return pressButton(id);
-      if (domain === 'climate' && id === heating) {
+      if (domain === 'climate' && roomOf(id) >= 0) {
         return callHeating(entity, service, input);
       }
       if (domain === 'climate') return callClimate(id, entity, service, input);
@@ -575,26 +619,35 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       );
     },
     isAcOdd: () => acOdd,
-    setHeating: (state) => {
+    setHeating: (state, room = 0) => {
       const { power, schedule, target } = heatingFixture(state);
       setHeatingParts(
         power,
         schedule === 'on',
         target,
         power === 'off' ? false : undefined,
+        room,
       );
     },
-    getHeating: () =>
+    getHeating: (room = 0) =>
       heatingStateOf(
-        entities.get(heating)?.state,
-        entities.get(heatingSchedule)?.state,
+        entities.get(heatingRooms[room]!.climate)?.state,
+        entities.get(heatingRooms[room]!.schedule)?.state,
       ),
+    clearHeatingTarget: (room = 0) => {
+      const { climate } = heatingRooms[room]!;
+      const { temperature: _gone, ...attributes } =
+        entities.get(climate)?.attributes ?? {};
+      setState(climate, entities.get(climate)?.state ?? 'heat', attributes);
+    },
     setHeatingDemand: (demand) => {
-      setDemand(demand ? 100 : 0);
+      // No demand means no room is asking for heat.
+      if (demand) setDemand(100);
+      else heatingRooms.forEach((_, i) => setDemand(0, i));
       publish();
     },
-    setHeatingPower: (percent) => {
-      setDemand(percent);
+    setHeatingPower: (percent, room = 0) => {
+      setDemand(percent, room);
       publish();
     },
     failHistory: (failing) => {

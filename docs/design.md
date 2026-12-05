@@ -18,6 +18,9 @@ them.
 - Keep the self-hosted Open Sans font; the display may be offline.
 - The AC sheet shows Mode, Fan speed and Swing as three summary buttons; each opens
   a full-sheet picker of the entity's own options.
+- The heating sheet is one room's controls. Other rooms sit behind a header
+  button ("All rooms (n)") that opens a list in the same sheet, never a second
+  overlay; a house with one room shows no list or button.
 - Real data comes from the HA store (`src/services/ha/`), never from fixtures in
   a component. Fixtures live in the mock (`src/dev/mock/`, see [mock.md](mock.md)).
 

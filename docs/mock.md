@@ -67,12 +67,17 @@ unsupported`, `WebRTC rejected` and `WebRTC no answer` (the 5 s timeout) each fa
   and flash. The mock validates service values like HA: a target outside 16-30 or
   off the 0.5 step, or a mode the entity doesn't list, is rejected. `turn_on`
   brings back the last mode used. Attributes live in `src/dev/mock/scenarios/ac.ts`.
-- **Heating**: puts the heating in Schedule, Manual, Off or Paused (power ×
-  control, as HA reports them) and flips boiler demand on its own. Also makes the
-  climate unavailable, drops the heating cloud connection, makes the demand history
-  fetch fail, and `Make calls fail`. The mock validates the target like HA (5-30,
-  0.5 steps), a manual target ends the schedule, switching off by hand sets control to
-  off and clears demand, and Resume / Boost leave their buttons `unknown`. Six hours
+- **Heating**: the fixture has five rooms (Office, the panel's, then Living Room,
+  Master Bedroom, Kids' Room and Spare Room); `One room (reloads)` switches to a
+  single-room house (`?rooms=one`) and back. Room chips pick the room the other
+  chips act on: Schedule, Manual, Off or Paused (power × control, as HA reports
+  them), its heating power, `Room unavailable` and `Unknown target` (the climate
+  without a `temperature`). Boiler demand flips on its own; the heating cloud
+  connection drops every room. Also makes the demand history fetch fail, and
+  `Make calls fail`. The mock validates the target like HA (5-30, 0.5 steps), a
+  manual target ends the schedule, switching a room off by hand sets its control
+  to off and clears demand unless another room still heats, Boost puts every room
+  on a manual 30°, and Resume / Boost leave their buttons `unknown`. Six hours
   of demand history (four heating periods) are in `src/dev/mock/scenarios/heating.ts`.
 - **Connection**: Disconnected shows tiles dimmed with a `stale` badge and the
   `Reconnecting… last updated HH:MM` pill at the top. Changes made meanwhile are

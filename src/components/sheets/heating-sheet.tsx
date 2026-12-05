@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 import {
@@ -11,9 +12,14 @@ import {
   HeatingHistory,
   HISTORY_HOURS,
 } from '@/components/climate/heating-history.tsx';
+import { HeatingRooms } from '@/components/climate/heating-rooms.tsx';
 import { TargetStepper } from '@/components/climate/target-stepper.tsx';
 import { HeatWavesIcon } from '@/components/icons/heat-waves-icon.tsx';
-import { heatingEntities, type TileConfig } from '@/config/config.ts';
+import {
+  heatingEntities,
+  type HeatingRoomConfig,
+  type TileConfig,
+} from '@/config/config.ts';
 import { IDLE_CLOSE_MS } from '@/config/constants.ts';
 import {
   useClimateCommands,
@@ -22,11 +28,14 @@ import {
 import { useOffline } from '@/hooks/use-offline.ts';
 import { useSnapshot } from '@/hooks/use-snapshot.ts';
 import {
+  boostLabel,
   canBoost,
   canResume,
   heatingStatus,
   readHeating,
+  readNextChange,
 } from '@/lib/climate/heating-model.ts';
+import { isUsable, parseNumber } from '@/services/ha/entity.ts';
 import {
   type Interval,
   type Sample,
@@ -50,12 +59,10 @@ type Window = {
 };
 
 /**
- * Full-screen heating controls, as in the design: power, the living room and
- * target temperature, Resume schedule, Boost and the last six hours of boiler
- * demand. Built like the AC sheet: a command keeps the last confirmed value,
- * dimmed with a pulsing border, until HA reports it; a failed call flashes the
- * control in the warning colours. Resume and Boost are press-only (HA never
- * reports their state), so their pending state is a short local timer.
+ * Full-screen heating controls, as in the design. It opens on the room the
+ * panel is in (the tile's first). With more than one room, its header leads to
+ * the room list (`HeatingRooms`), and from there to any room's controls; with
+ * one it is that room's controls alone, as a single-zone house has always had.
  */
 export const HeatingSheet = ({
   tile,
@@ -68,14 +75,102 @@ export const HeatingSheet = ({
   store?: HaStore;
   idleMs?: number;
 }) => {
-  const entities = heatingEntities(tile);
+  const [view, setView] = useState({ room: 0, list: false });
+  const { rooms } = tile;
+  const home = rooms[0];
+  const openRoom = (room: number) => setView({ room, list: false });
+  const homeButton = (back: boolean) => (
+    <ClimateButton class={PILL} onClick={() => openRoom(0)}>
+      {back ? `‹ ${home.label}` : home.label}
+    </ClimateButton>
+  );
+
+  if (rooms.length > 1 && view.list) {
+    return (
+      <HeatingRooms
+        tile={tile}
+        store={store}
+        idleMs={idleMs}
+        onClose={onClose}
+        onOpen={openRoom}
+        headerAction={homeButton(true)}
+      />
+    );
+  }
+  const room = rooms[view.room] ?? home;
+  const atHome = room === home;
+  const headerAction = rooms.length > 1 && (
+    <>
+      {!atHome && homeButton(false)}
+      <ClimateButton
+        class={PILL}
+        onClick={() => setView({ room: view.room, list: true })}
+      >
+        {atHome ? `All rooms (${rooms.length})` : '‹ All rooms'}
+      </ClimateButton>
+    </>
+  );
+  return (
+    <HeatingRoomControls
+      // A fresh set of controls per room: pending state and history are the room's.
+      key={view.room}
+      tile={tile}
+      room={room}
+      store={store}
+      idleMs={idleMs}
+      onClose={onClose}
+      headerAction={headerAction}
+    />
+  );
+};
+
+/** The header's room buttons. */
+const PILL = 'flex shrink-0 items-center gap-2 rounded-full px-5 font-medium';
+
+/**
+ * One room's controls: power, the room's temperature, humidity and target,
+ * Resume schedule, Boost (every room) and the last six hours of boiler demand.
+ * Built like the AC sheet: a command keeps the last confirmed value, dimmed
+ * with a pulsing border, until HA reports it; a failed call flashes the
+ * control in the warning colours. Resume and Boost are press-only (HA never
+ * reports their state), so their pending state is a short local timer.
+ */
+const HeatingRoomControls = ({
+  tile,
+  room,
+  onClose,
+  store,
+  idleMs,
+  headerAction,
+}: {
+  tile: TileConfig<'heating'>;
+  room: HeatingRoomConfig;
+  onClose: () => void;
+  store: HaStore;
+  idleMs: number;
+  headerAction: ComponentChildren;
+}) => {
+  const entities = heatingEntities(tile, room);
   const climate = useSnapshot(store, (s) => s.entities[entities.climate]);
   const schedule = useSnapshot(store, (s) => s.entities[entities.schedule]);
   const demand = useSnapshot(store, (s) => s.entities[entities.demand]);
   const cloud = useSnapshot(store, (s) => s.entities[entities.cloud]);
   const power = useSnapshot(store, (s) => s.entities[entities.power ?? '']);
+  const humidity = useSnapshot(
+    store,
+    (s) => s.entities[entities.humidity ?? ''],
+  );
+  const nextAt = useSnapshot(
+    store,
+    (s) => s.entities[entities.nextChange ?? ''],
+  );
+  const nextTarget = useSnapshot(
+    store,
+    (s) => s.entities[entities.nextTarget ?? ''],
+  );
   const offline = useOffline();
   const view = readHeating(climate, schedule, demand, cloud, power);
+  const next = readNextChange(nextAt, nextTarget);
   const commands = useClimateCommands(view, {
     name: 'Heating',
     onClose,
@@ -165,12 +260,13 @@ export const HeatingSheet = ({
 
   return (
     <ClimateSheet
-      title="Central heating"
+      title={room.label}
       titleId="heating-title"
-      status={heatingStatus(view, stale, pending?.power)}
+      status={heatingStatus(view, stale, pending?.power, next)}
       warning={!view.usable}
       onClose={onClose}
       onActivity={onActivity}
+      headerAction={headerAction}
     >
       <div class="grid min-h-28 shrink-0 grid-cols-1 gap-4 min-[600px]:grid-cols-[112px_1fr]">
         <PowerButton
@@ -182,9 +278,12 @@ export const HeatingSheet = ({
           onClick={togglePower}
         />
         <TargetStepper
-          currentLabel={`${tile.rooms[0].label} now`}
+          currentLabel="Now"
           targetLabel="Heating target"
           current={view.current}
+          humidity={
+            isUsable(humidity) ? parseNumber(humidity!.state) : undefined
+          }
           target={steps.shown}
           min={view.min}
           max={view.max}
@@ -218,7 +317,7 @@ export const HeatingSheet = ({
           onClick={() => press('boost')}
         >
           <HeatWavesIcon level={3} class="size-5" />
-          <span>Boost</span>
+          <span>{boostLabel(tile.rooms.length)}</span>
         </ClimateButton>
       </div>
       <HeatingHistory
