@@ -13,7 +13,7 @@ import {
 } from '@/components/climate/heating-history.tsx';
 import { TargetStepper } from '@/components/climate/target-stepper.tsx';
 import { HeatWavesIcon } from '@/components/icons/heat-waves-icon.tsx';
-import type { TileConfig } from '@/config/config.ts';
+import { DEFAULT_ROOM_LABEL, type TileConfig } from '@/config/config.ts';
 import { IDLE_CLOSE_MS } from '@/config/constants.ts';
 import {
   useClimateCommands,
@@ -182,7 +182,7 @@ export const HeatingSheet = ({
           onClick={togglePower}
         />
         <TargetStepper
-          currentLabel={`${tile.roomLabel} now`}
+          currentLabel={`${tile.roomLabel ?? DEFAULT_ROOM_LABEL} now`}
           targetLabel="Heating target"
           current={view.current}
           target={steps.shown}

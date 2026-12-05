@@ -171,9 +171,47 @@ door's camera.
 }
 ```
 
-A `heating` or `ac` tile may also set `roomLabel`, the room named in the caption
-above its current temperature on the controls screen ("Living room now"). Default:
-"Room".
+An `ac` tile may also set `roomLabel`, the room named in the caption above its
+current temperature on the controls screen ("Living room now"). Default: "Room".
+
+A `heating` tile's room entities (`climate`, `schedule`, `resume` and the optional
+`power`, `humidity`, `nextChange` and `nextTarget`) are those of **the room the panel
+is in**; `roomLabel` (optional) is that room's name. `demand`, `cloud` and `boost` are
+whole-house. In a house with radiator thermostats in several rooms, `rooms`
+(optional) lists the others, each with a `label` and its own room entities, in the
+order you want them listed. Without `rooms` the tile is a single heating zone, as
+before. See [Heating](entities.md#heating) for which entities to use.
+
+```jsonc
+{
+  "type": "heating",
+  "roomLabel": "Office",
+  "col": 4,
+  "row": 3,
+  "demand": "binary_sensor.tado_home_heating_demand",
+  "cloud": "binary_sensor.tado_bridge_cloud_connection",
+  "boost": "button.tado_home_boost_all_zones",
+  "climate": "climate.office_trv",
+  "schedule": "switch.office_schedule",
+  "resume": "button.office_resume_schedule",
+  "power": "sensor.office_heating_power", // optional
+  "humidity": "sensor.office_humidity", // optional
+  "nextChange": "sensor.office_next_schedule_change", // optional
+  "nextTarget": "sensor.office_next_schedule_temperature", // optional
+  "rooms": [
+    {
+      "label": "Living Room",
+      "climate": "climate.living_room_trv",
+      "schedule": "switch.living_room_schedule",
+      "resume": "button.living_room_resume_schedule",
+      "power": "sensor.living_room_heating_power", // optional, and so are the next three
+      "humidity": "sensor.living_room_humidity",
+      "nextChange": "sensor.living_room_next_schedule_change",
+      "nextTarget": "sensor.living_room_next_schedule_temperature",
+    },
+  ],
+}
+```
 
 **Portrait.** If the display is turned so it is taller than wide, the 6 x 3 grid
 is replaced by two columns, and `col`, `row` and `h` are ignored. The tiles are

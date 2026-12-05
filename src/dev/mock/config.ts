@@ -97,6 +97,7 @@ export const mockConfig: RuntimeConfig = {
       type: 'heating',
       label: 'Heating',
       roomLabel: 'Living room',
+      rooms: [],
       col: 4,
       row: 3,
       w: 1,

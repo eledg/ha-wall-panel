@@ -125,19 +125,34 @@
       "battery": "sensor.living_room_sensor_battery" // sensor.*, optional (diagnostics only)
     },
 
-    // Central heating, with a sheet of controls and demand history.
+    // Central heating, with a sheet of controls and demand history. The room
+    // entities are those of the room the panel is in; `rooms` adds the others.
     {
       "type": "heating",
       "label": "Heating",
-      "roomLabel": "Living room", // optional: names the room in "Living room now" (default "Room")
+      "roomLabel": "Living room", // optional: this room's name
       "col": 4,
       "row": 3,
+      "demand": "binary_sensor.heating_demand", // binary_sensor.*, whole house: boiler is calling for heat
+      "cloud": "binary_sensor.heating_cloud_connection", // binary_sensor.*, whole house: its data goes stale if this drops
+      "boost": "button.heating_boost_all_zones", // button.*, whole house
       "climate": "climate.living_room_thermostat", // climate.*
       "schedule": "switch.living_room_schedule", // switch.*: on follows the schedule
-      "demand": "binary_sensor.heating_demand", // binary_sensor.*: boiler is calling for heat
-      "cloud": "binary_sensor.heating_cloud_connection", // binary_sensor.*: its data goes stale if this drops
       "resume": "button.living_room_resume_schedule", // button.*
-      "boost": "button.heating_boost_all_zones" // button.*
+      "power": "sensor.living_room_heating_power", // sensor.*, optional: heating power in percent
+      "humidity": "sensor.living_room_humidity", // sensor.*, optional
+      "nextChange": "sensor.living_room_next_schedule_change", // sensor.*, optional: when the schedule next changes
+      "nextTarget": "sensor.living_room_next_schedule_temperature", // sensor.*, optional: and to what
+      // Optional: the house's other rooms, with the same room entities.
+      "rooms": [
+        {
+          "label": "Bedroom",
+          "climate": "climate.bedroom_thermostat",
+          "schedule": "switch.bedroom_schedule",
+          "resume": "button.bedroom_resume_schedule",
+          "power": "sensor.bedroom_heating_power" // optional, as are humidity, nextChange and nextTarget
+        }
+      ]
     },
 
     // Air conditioning, with a sheet of controls.

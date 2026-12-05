@@ -485,10 +485,81 @@
                 "minLength": 1,
                 "description": "A button.* entity ID."
               },
+              "humidity": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A sensor.* entity ID."
+              },
+              "nextChange": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A sensor.* entity ID."
+              },
+              "nextTarget": {
+                "type": "string",
+                "minLength": 1,
+                "description": "A sensor.* entity ID."
+              },
               "roomLabel": {
                 "type": "string",
                 "minLength": 1,
-                "description": "The room named in the \"<room> now\" caption."
+                "description": "The name of the tile's own room, shown in its controls."
+              },
+              "rooms": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "climate",
+                    "schedule",
+                    "resume"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The room's name."
+                    },
+                    "climate": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A climate.* entity ID."
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A switch.* entity ID."
+                    },
+                    "resume": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A button.* entity ID."
+                    },
+                    "power": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "humidity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "nextChange": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "nextTarget": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    }
+                  }
+                },
+                "description": "Heating only: the house's other rooms, each with its own entities. The tile's own entities are its room's."
               }
             }
           },
@@ -566,7 +637,7 @@
               "roomLabel": {
                 "type": "string",
                 "minLength": 1,
-                "description": "The room named in the \"<room> now\" caption."
+                "description": "The name of the tile's own room, shown in its controls."
               }
             }
           },

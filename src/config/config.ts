@@ -58,8 +58,14 @@ export const TILE_ROLES = {
     cloud: { domain: 'binary_sensor' },
     /** Returns the heating to its schedule. Press-only: the state is never read. */
     resume: { domain: 'button' },
-    /** Boosts heating. Press-only: the state is never read. */
+    /** Boosts heating in every room. Press-only: the state is never read. */
     boost: { domain: 'button' },
+    /** The room's humidity, shown beside its temperature in the controls. */
+    humidity: { domain: 'sensor', optional: true },
+    /** When the room's schedule next changes its target (a timestamp sensor). */
+    nextChange: { domain: 'sensor', optional: true },
+    /** The target the schedule changes to then. */
+    nextTarget: { domain: 'sensor', optional: true },
   },
   /** Air conditioning. */
   ac: {
@@ -82,21 +88,40 @@ export const TILE_ROLES = {
   },
 } as const satisfies Record<string, Record<string, RoleSpec>>;
 
+/**
+ * The entities of one heating room besides the panel's own (a heating tile's
+ * `rooms`). The tile's own roles of the same names describe its home room;
+ * `demand`, `cloud` and `boost` are whole-house and stay on the tile.
+ */
+export const HEATING_ROOM_ROLES = {
+  climate: TILE_ROLES.heating.climate,
+  schedule: TILE_ROLES.heating.schedule,
+  resume: TILE_ROLES.heating.resume,
+  power: TILE_ROLES.heating.power,
+  humidity: TILE_ROLES.heating.humidity,
+  nextChange: TILE_ROLES.heating.nextChange,
+  nextTarget: TILE_ROLES.heating.nextTarget,
+} as const satisfies Record<string, RoleSpec>;
+
 export type TileType = keyof typeof TILE_ROLES;
 
 export const TILE_TYPES = Object.keys(TILE_ROLES) as TileType[];
 
-type Roles<T extends TileType> = (typeof TILE_ROLES)[T];
-type OptionalRole<
-  T extends TileType,
-  R extends keyof Roles<T>,
-> = Roles<T>[R] extends { optional: true } ? true : false;
+/** Entity IDs by role: optional roles may be absent. */
+type RoleIds<S extends Record<string, RoleSpec>> = {
+  [R in keyof S as S[R] extends { optional: true } ? never : R]: string;
+} & {
+  [R in keyof S as S[R] extends { optional: true } ? R : never]?: string;
+};
 
 /** The entity IDs of one tile, by role. Optional roles may be absent. */
-export type TileEntities<T extends TileType> = {
-  [R in keyof Roles<T> as OptionalRole<T, R> extends true ? never : R]: string;
-} & {
-  [R in keyof Roles<T> as OptionalRole<T, R> extends true ? R : never]?: string;
+export type TileEntities<T extends TileType> = RoleIds<(typeof TILE_ROLES)[T]>;
+
+/** Another room a heating tile shows and controls, with its own entities. */
+export type HeatingRoomConfig = {
+  /** The room's name, as the controls' title and in the room list. */
+  label: string;
+  entities: RoleIds<typeof HEATING_ROOM_ROLES>;
 };
 
 /** Settings every tile may have, besides its entity roles. */
@@ -106,7 +131,7 @@ export const COMMON_KEYS = ['id', 'type', 'label', 'col', 'row', 'w', 'h'];
 export const EXTRA_KEYS: Partial<Record<TileType, string[]>> = {
   weather: ['details', 'metric'],
   calendar: ['calendars'],
-  heating: ['roomLabel'],
+  heating: ['roomLabel', 'rooms'],
   ac: ['roomLabel'],
   door: ['timeoutSeconds', 'recentMinutes', 'liveView'],
 };
@@ -226,7 +251,15 @@ export type TileConfig<T extends TileType = TileType> = T extends TileType
         ? { details: WeatherDetailsConfig; metric: WeatherMetric }
         : unknown) &
       (T extends 'calendar' ? { calendars: CalendarSource[] } : unknown) &
-      (T extends 'heating' | 'ac' ? { roomLabel: string } : unknown) &
+      (T extends 'heating'
+        ? {
+            /** The home room's name; the tile's `label` stands in when unset. */
+            roomLabel?: string;
+            /** The other rooms, in the order the room list shows them. */
+            rooms: HeatingRoomConfig[];
+          }
+        : unknown) &
+      (T extends 'ac' ? { roomLabel: string } : unknown) &
       (T extends 'door'
         ? { timeoutSeconds: number; recentMinutes: number; liveView: LiveView }
         : unknown)
@@ -296,15 +329,34 @@ export const entityRefs = (cfg: Config = current): EntityRef[] => [
       ]),
 ];
 
+/** The refs of one set of roles at `at`; an unset optional role has none. */
+const roleRefs = (
+  at: string,
+  specs: [string, RoleSpec][],
+  ids: object,
+): EntityRef[] => {
+  const entities = ids as Record<string, string | undefined>;
+  return specs.flatMap(([role, spec]) => {
+    const id = entities[role];
+    if (id === undefined && spec.optional) return [];
+    return [{ path: `${at}.${role}`, id: id ?? '', domain: spec.domain }];
+  });
+};
+
 const tileRefs = (cfg: Config): EntityRef[] =>
   cfg.tiles.flatMap((tile, index): EntityRef[] => {
     const at = `tiles[${index}]`;
-    const entities = tile.entities as Record<string, string | undefined>;
-    const roles = roleSpecs(tile.type).flatMap(([role, spec]) => {
-      const id = entities[role];
-      if (id === undefined && spec.optional) return [];
-      return [{ path: `${at}.${role}`, id: id ?? '', domain: spec.domain }];
-    });
+    const roles = roleRefs(at, roleSpecs(tile.type), tile.entities);
+    const rooms =
+      tile.type === 'heating'
+        ? tile.rooms.flatMap((room, n) =>
+            roleRefs(
+              `${at}.rooms[${n}]`,
+              Object.entries(HEATING_ROOM_ROLES),
+              room.entities,
+            ),
+          )
+        : [];
     const calendars =
       tile.type === 'calendar'
         ? tile.calendars.map((source, n): EntityRef => ({
@@ -313,7 +365,7 @@ const tileRefs = (cfg: Config): EntityRef[] =>
             domain: 'calendar',
           }))
         : [];
-    return [...roles, ...calendars];
+    return [...roles, ...rooms, ...calendars];
   });
 
 /** The first configured tile of `type`, if there is one. */

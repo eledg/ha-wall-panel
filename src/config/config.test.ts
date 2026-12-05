@@ -63,6 +63,60 @@ describe('entityRefs', () => {
   });
 });
 
+describe('heating rooms', () => {
+  const heating = (rooms: TileConfig<'heating'>['rooms']): TileConfig =>
+    ({ ...tileOf('heating'), rooms }) as TileConfig;
+
+  it("lists each room's entities after the tile's own, skipping unset optional ones", () => {
+    const paths = entityRefs(
+      withTiles(
+        heating([
+          {
+            label: 'Living Room',
+            entities: {
+              climate: 'climate.living',
+              schedule: 'switch.living_schedule',
+              resume: 'button.living_resume',
+              humidity: 'sensor.living_humidity',
+            },
+          },
+        ]),
+      ),
+    ).map(({ path }) => path);
+
+    expect(paths.slice(-4)).toEqual([
+      'tiles[0].rooms[0].climate',
+      'tiles[0].rooms[0].schedule',
+      'tiles[0].rooms[0].resume',
+      'tiles[0].rooms[0].humidity',
+    ]);
+  });
+
+  it('flags a room entity in the wrong domain', () => {
+    const issues = validateConfig(
+      withTiles(
+        heating([
+          {
+            label: 'Living Room',
+            entities: {
+              climate: 'switch.living',
+              schedule: 'switch.living_schedule',
+              resume: 'button.living_resume',
+            },
+          },
+        ]),
+      ),
+    );
+
+    expect(issues).toEqual([
+      {
+        key: 'tiles[0].rooms[0].climate',
+        message: '"switch.living" should be in the climate domain',
+      },
+    ]);
+  });
+});
+
 describe('the weather alerts role', () => {
   const weather = tileOf('weather');
   const withAlerts = (alerts?: string): Config =>

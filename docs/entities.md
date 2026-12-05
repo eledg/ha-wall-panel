@@ -27,7 +27,11 @@ domain shown. A tile type may appear any number of times.
 |               | `power`         | `sensor`        | `state`                                                                                                                                 | Optional. Heating power in percent; grades the heat waves.                      |
 |               | `cloud`         | `binary_sensor` | `state`                                                                                                                                 | Heating cloud link; `off` makes the heating unavailable.                        |
 |               | `resume`        | `button`        | none (press only)                                                                                                                       | Heating: Resume schedule.                                                       |
-|               | `boost`         | `button`        | none (press only)                                                                                                                       | Heating: Boost.                                                                 |
+|               | `boost`         | `button`        | none (press only)                                                                                                                       | Heating: Boost, every room.                                                     |
+|               | `humidity`      | `sensor`        | `state`                                                                                                                                 | Optional. The room's humidity.                                                  |
+|               | `nextChange`    | `sensor`        | `state` (a timestamp)                                                                                                                   | Optional. When the room's schedule next changes its target.                     |
+|               | `nextTarget`    | `sensor`        | `state`                                                                                                                                 | Optional. The target it changes to.                                             |
+|               | `rooms`         |                 |                                                                                                                                         | Optional. The other rooms, each with the room roles. See [Rooms](#rooms).       |
 | `door`        | `ring`          | `event`         | `state`, `event_type`                                                                                                                   | The doorbell's ring. See [Doorbell](#doorbell).                                 |
 |               | `camera`        | `camera`        | `state`                                                                                                                                 | The doorbell's camera.                                                          |
 |               | `packageCamera` | `camera`        | `state`, `access_token`                                                                                                                 | Optional. A camera on the doorstep, shown small beside the main one.            |
@@ -281,6 +285,22 @@ needs. The tile shows the
 target (or "Off"), with no humidity, as in the design; the sheet shows the room
 temperature from the `climate` entity, the room the heating controls.
 
+### Rooms
+
+A heating tile has a **home room**, the room the panel is in: the tile's `climate`,
+`schedule`, `resume`, `power`, `humidity`, `nextChange` and `nextTarget`. Its
+optional `rooms` list adds the house's other rooms (Tado zones), each with a `label`
+and the same roles. `demand`, `cloud` and `boost` stay on the tile: Tado has one
+boiler demand, one cloud link (use the bridge's, not one device's) and boosts every
+room at once. A tile without `rooms` is a single zone, as before.
+
+Tado Hijack names the room entities after the zone: `switch.<zone>_schedule`,
+`button.<zone>_resume_schedule`, `sensor.<zone>_heating_power`,
+`sensor.<zone>_humidity`, `sensor.<zone>_next_schedule_change` and
+`sensor.<zone>_next_schedule_temperature`. Each room's `climate` is its thermostat,
+added to HA through Matter (Tado X: share each device from the Tado app); a room
+with a sensor as well as radiator thermostats uses the sensor's, as Tado does.
+
 Two signals, kept separate (`heating-model.ts`):
 
 | State    | Power (`climate`) | Control (`schedule`) |
@@ -328,7 +348,7 @@ Two signals, kept separate (`heating-model.ts`):
 
 ### Heating system
 
-The tile needs seven roles (see the table above), and the logic follows Tado's
+The tile needs seven roles (see the table above; `power` and the rest are optional), and the logic follows Tado's
 behaviour: control from a schedule switch, the "Paused" state, a cloud sensor for
 stale data, and resume and boost buttons. Nothing about it is configurable by
 provider.
@@ -347,7 +367,7 @@ gives (names vary with your home and zone):
 
 | Setting    | Tado Hijack entity                                                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `climate`  | From HomeKit or Matter, e.g. `climate.living_room`                                                        |
+| `climate`  | From HomeKit or Matter, e.g. `climate.living_room` (Tado X: one per room, see [Rooms](#rooms))            |
 | `schedule` | `switch.<zone>_schedule`                                                                                  |
 | `demand`   | `binary_sensor.tado_<home>_heating_demand`                                                                |
 | `power`    | `sensor.<zone>_heating_power`                                                                             |
