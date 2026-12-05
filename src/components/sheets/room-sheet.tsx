@@ -8,7 +8,7 @@ import { DropletIcon } from '@/components/icons/droplet-icon.tsx';
 import { FlameIcon } from '@/components/icons/flame-icon.tsx';
 import { SnowflakeIcon } from '@/components/icons/snowflake-icon.tsx';
 import { Temperature } from '@/components/tiles/base/device-tile.tsx';
-import type { TileConfig } from '@/config/config.ts';
+import { heatingEntities, type TileConfig } from '@/config/config.ts';
 import { IDLE_CLOSE_MS } from '@/config/constants.ts';
 import { useIdleClose } from '@/hooks/use-idle-close.ts';
 import { useOffline } from '@/hooks/use-offline.ts';
@@ -60,7 +60,7 @@ export const RoomSheet = ({
   idleMs?: number;
 }) => {
   const { temperature: temperatureId, humidity: humidityId } = tile.entities;
-  const heatingIds = heatingTile?.entities;
+  const heatingIds = heatingTile && heatingEntities(heatingTile);
   const acId = acTile?.entities.climate;
   const [temperatureEntity, humidityEntity, ...rest] = useSnapshot(
     store,

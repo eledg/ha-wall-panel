@@ -80,7 +80,7 @@ const calendar: Json = {
   },
 };
 
-/** A heating tile's other room: a name and the same per-room roles as the tile. */
+/** One room of a heating tile: its name and entities. */
 const room: Json = {
   type: 'object',
   additionalProperties: false,
@@ -168,12 +168,13 @@ const extras: Json = {
     description:
       "How the doorbell overlay shows the camera: WebRTC through HA's go2rtc (falling back to MJPEG, then snapshots), HA's MJPEG stream, or snapshots only.",
   },
-  roomLabel: text("The name of the tile's own room, shown in its controls."),
+  roomLabel: text('The room named in the "<room> now" caption.'),
   rooms: {
     type: 'array',
+    minItems: 1,
     items: room,
     description:
-      "Heating only: the house's other rooms, each with its own entities. The tile's own entities are its room's.",
+      'The rooms, each with its own entities. The first is the room the panel is in.',
   },
 };
 
@@ -199,7 +200,7 @@ const tile = (type: TileType): Json => {
       'col',
       'row',
       ...roles.filter(([, spec]) => !spec.optional).map(([role]) => role),
-      ...own.filter((key) => key === 'calendars'),
+      ...own.filter((key) => key === 'calendars' || key === 'rooms'),
     ],
     properties: {
       type: { const: type },

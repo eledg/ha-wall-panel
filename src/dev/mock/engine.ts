@@ -5,6 +5,7 @@ import {
   entityRefs,
   firstTile,
   getConfig,
+  heatingEntities,
   type RuntimeConfig,
   type TileConfig,
   type TileType,
@@ -245,11 +246,11 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       make(room.battery, '100', { unit_of_measurement: '%' }),
     );
   }
-  const heatingEntities = mockTile('heating').entities;
-  const heating = heatingEntities.climate;
-  const heatingSchedule = heatingEntities.schedule;
-  const heatingDemand = heatingEntities.demand;
-  const heatingPower = heatingEntities.power!;
+  const heatingIds = heatingEntities(mockTile('heating'));
+  const heating = heatingIds.climate;
+  const heatingSchedule = heatingIds.schedule;
+  const heatingDemand = heatingIds.demand;
+  const heatingPower = heatingIds.power!;
   const fixture = heatingFixture('schedule');
   entities.set(heating, make(heating, fixture.power, heatingAttributes()));
   entities.set(heatingSchedule, make(heatingSchedule, fixture.schedule));
@@ -258,9 +259,9 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
     heatingPower,
     make(heatingPower, '100', { unit_of_measurement: '%' }),
   );
-  entities.set(heatingEntities.cloud, make(heatingEntities.cloud, 'on'));
+  entities.set(heatingIds.cloud, make(heatingIds.cloud, 'on'));
   // Presses never change a button's state, as in HA.
-  for (const id of [heatingEntities.resume, heatingEntities.boost]) {
+  for (const id of [heatingIds.resume, heatingIds.boost]) {
     entities.set(id, make(id, 'unknown'));
   }
   const door = mockTile('door').entities;
@@ -406,9 +407,9 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
 
   const pressButton = (id: string) => {
     if (servicesFail) return fail('service call failed');
-    if (id === heatingEntities.resume) {
+    if (id === heatingIds.resume) {
       setHeatingParts('heat', true, SCHEDULED_TARGET);
-    } else if (id === heatingEntities.boost) {
+    } else if (id === heatingIds.boost) {
       setHeatingParts('heat', false, BOOST_TARGET, true);
     }
     return Promise.resolve();

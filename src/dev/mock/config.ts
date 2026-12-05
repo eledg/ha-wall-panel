@@ -96,21 +96,26 @@ export const mockConfig: RuntimeConfig = {
       id: 'heating',
       type: 'heating',
       label: 'Heating',
-      roomLabel: 'Living room',
-      rooms: [],
       col: 4,
       row: 3,
       w: 1,
       h: 1,
       entities: {
-        climate: 'climate.heating',
-        schedule: 'switch.heating_schedule',
         demand: 'binary_sensor.heating_demand',
-        power: 'sensor.heating_power',
         cloud: 'binary_sensor.heating_cloud_connection',
-        resume: 'button.heating_resume_schedule',
         boost: 'button.heating_boost',
       },
+      rooms: [
+        {
+          label: 'Living room',
+          entities: {
+            climate: 'climate.heating',
+            schedule: 'switch.heating_schedule',
+            power: 'sensor.heating_power',
+            resume: 'button.heating_resume_schedule',
+          },
+        },
+      ],
     },
     {
       id: 'ac',

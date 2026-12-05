@@ -160,18 +160,6 @@ const oneOf = <T extends string>(
   return found;
 };
 
-/** An optional non-empty string setting, trimmed; `undefined` when unset or wrong (reported). */
-const optionalText = (
-  raw: Record<string, unknown>,
-  key: string,
-  at: string,
-  problem: Problem,
-) => {
-  if (raw[key] === undefined) return undefined;
-  const value = nonEmpty(raw, key, at, '', problem);
-  return value === '' ? undefined : value;
-};
-
 /** A setting that must be a non-empty string, trimmed; `fallback` when unset or wrong. */
 const nonEmpty = (
   raw: Record<string, unknown>,
@@ -284,13 +272,7 @@ const parseExtras = (
     };
   if (type === 'calendar')
     return { calendars: parseCalendars(raw.calendars, at, problem) };
-  if (type === 'heating') {
-    const roomLabel = optionalText(raw, 'roomLabel', at, problem);
-    return {
-      ...(roomLabel !== undefined && { roomLabel }),
-      rooms: parseRooms(raw.rooms, at, problem),
-    };
-  }
+  if (type === 'heating') return { rooms: parseRooms(raw.rooms, at, problem) };
   if (type === 'ac')
     return {
       roomLabel: nonEmpty(raw, 'roomLabel', at, DEFAULT_ROOM_LABEL, problem),
@@ -522,41 +504,54 @@ const parseCalendars = (
 
 const ROOM_KEYS = new Set(['label', ...Object.keys(HEATING_ROOM_ROLES)]);
 
-/** A heating tile's other rooms; none when unset. Each needs a `label` and its own entities. */
+/** One room of a heating tile: a `label` and its own entities. */
+const parseRoom = (
+  item: Record<string, unknown>,
+  path: string,
+  n: number,
+  problem: Problem,
+): HeatingRoomConfig => {
+  for (const key of Object.keys(item)) {
+    if (!ROOM_KEYS.has(key))
+      problem(`${path}.${key}`, 'is not a setting of a heating room');
+  }
+  if (item.label === undefined) problem(`${path}.label`, 'is missing');
+  return {
+    label: nonEmpty(item, 'label', path, `Room ${n + 1}`, problem),
+    entities: parseRoles(
+      item,
+      HEATING_ROOM_ROLES as Record<string, { optional?: true }>,
+      path,
+      problem,
+    ) as HeatingRoomConfig['entities'],
+  };
+};
+
+/**
+ * A heating tile's rooms, the first being the room the panel is in. There is
+ * always at least one: when none is usable, an empty one stands in so
+ * `validateConfig` reports its missing entities.
+ */
 const parseRooms = (
   raw: unknown,
   at: string,
   problem: Problem,
-): HeatingRoomConfig[] => {
-  if (raw === undefined) return [];
-  if (!Array.isArray(raw)) {
-    problem(`${at}.rooms`, 'must be a list of rooms');
-    return [];
-  }
-  return raw.flatMap((item: unknown, n): HeatingRoomConfig[] => {
-    const path = `${at}.rooms[${n}]`;
-    if (!isRecord(item)) {
-      problem(path, 'must be an object with a "label" and entities');
+): TileConfig<'heating'>['rooms'] => {
+  const path = `${at}.rooms`;
+  if (!Array.isArray(raw) || raw.length === 0)
+    problem(path, 'must be a list of at least one room');
+  const rooms = (Array.isArray(raw) ? raw : []).flatMap(
+    (item: unknown, n): HeatingRoomConfig[] => {
+      if (isRecord(item)) return [parseRoom(item, `${path}[${n}]`, n, problem)];
+      problem(`${path}[${n}]`, 'must be an object with a "label" and entities');
       return [];
-    }
-    for (const key of Object.keys(item)) {
-      if (!ROOM_KEYS.has(key))
-        problem(`${path}.${key}`, 'is not a setting of a heating room');
-    }
-    const label = nonEmpty(item, 'label', path, '', problem);
-    if (item.label === undefined) problem(`${path}.label`, 'is missing');
-    return [
-      {
-        label: label || `Room ${n + 1}`,
-        entities: parseRoles(
-          item,
-          HEATING_ROOM_ROLES as Record<string, { optional?: true }>,
-          path,
-          problem,
-        ) as HeatingRoomConfig['entities'],
-      },
-    ];
-  });
+    },
+  );
+  const [
+    first = parseRoom({ label: 'Room' }, `${path}[0]`, 0, () => {}),
+    ...rest
+  ] = rooms;
+  return [first, ...rest];
 };
 
 /** Fetches and applies `config.json`. Never throws: a failure becomes an issue. */

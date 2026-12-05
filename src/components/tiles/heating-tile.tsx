@@ -5,7 +5,7 @@ import { FlameIcon } from '@/components/icons/flame-icon.tsx';
 import { HeatWavesIcon } from '@/components/icons/heat-waves-icon.tsx';
 import { PauseIcon } from '@/components/icons/pause-icon.tsx';
 import { HeatingSheet } from '@/components/sheets/heating-sheet.tsx';
-import type { TileConfig } from '@/config/config.ts';
+import { heatingEntities, type TileConfig } from '@/config/config.ts';
 import { useSnapshot } from '@/hooks/use-snapshot.ts';
 import { type HeatingState, readHeating } from '@/lib/climate/heating-model.ts';
 import { formatTemp } from '@/lib/format.ts';
@@ -46,17 +46,12 @@ export const HeatingTile = ({
   tile: TileConfig<'heating'>;
   store?: HaStore;
 }) => {
-  const climate = useSnapshot(store, (s) => s.entities[tile.entities.climate]);
-  const schedule = useSnapshot(
-    store,
-    (s) => s.entities[tile.entities.schedule],
-  );
-  const demand = useSnapshot(store, (s) => s.entities[tile.entities.demand]);
-  const cloud = useSnapshot(store, (s) => s.entities[tile.entities.cloud]);
-  const power = useSnapshot(
-    store,
-    (s) => s.entities[tile.entities.power ?? ''],
-  );
+  const entities = heatingEntities(tile);
+  const climate = useSnapshot(store, (s) => s.entities[entities.climate]);
+  const schedule = useSnapshot(store, (s) => s.entities[entities.schedule]);
+  const demand = useSnapshot(store, (s) => s.entities[entities.demand]);
+  const cloud = useSnapshot(store, (s) => s.entities[entities.cloud]);
+  const power = useSnapshot(store, (s) => s.entities[entities.power ?? '']);
   const [open, setOpen] = useState(false);
   const view = readHeating(climate, schedule, demand, cloud, power);
   const state = tileState([climate, schedule], view.usable);

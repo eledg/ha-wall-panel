@@ -44,28 +44,17 @@ export const TILE_ROLES = {
     /** Shown in the diagnostics screen only. */
     battery: { domain: 'sensor', optional: true },
   },
-  /** Central heating. */
+  /**
+   * Central heating: the whole house's roles. Each room's are in the tile's
+   * `rooms` (see `HEATING_ROOM_ROLES`).
+   */
   heating: {
-    /** Power (`heat` / `off`), target and room temperature. */
-    climate: { domain: 'climate' },
-    /** On follows the schedule, off is manual (or switched off). */
-    schedule: { domain: 'switch' },
     /** Whether the heating is asking the boiler for heat. */
     demand: { domain: 'binary_sensor' },
-    /** Heating power in percent, which grades the heat waves; without it they follow `demand` alone. */
-    power: { domain: 'sensor', optional: true },
     /** Cloud connection of the heating: its data goes stale silently when it drops. */
     cloud: { domain: 'binary_sensor' },
-    /** Returns the heating to its schedule. Press-only: the state is never read. */
-    resume: { domain: 'button' },
     /** Boosts heating in every room. Press-only: the state is never read. */
     boost: { domain: 'button' },
-    /** The room's humidity, shown beside its temperature in the controls. */
-    humidity: { domain: 'sensor', optional: true },
-    /** When the room's schedule next changes its target (a timestamp sensor). */
-    nextChange: { domain: 'sensor', optional: true },
-    /** The target the schedule changes to then. */
-    nextTarget: { domain: 'sensor', optional: true },
   },
   /** Air conditioning. */
   ac: {
@@ -88,19 +77,22 @@ export const TILE_ROLES = {
   },
 } as const satisfies Record<string, Record<string, RoleSpec>>;
 
-/**
- * The entities of one heating room besides the panel's own (a heating tile's
- * `rooms`). The tile's own roles of the same names describe its home room;
- * `demand`, `cloud` and `boost` are whole-house and stay on the tile.
- */
+/** The entities of one room of a heating tile (one Tado zone). */
 export const HEATING_ROOM_ROLES = {
-  climate: TILE_ROLES.heating.climate,
-  schedule: TILE_ROLES.heating.schedule,
-  resume: TILE_ROLES.heating.resume,
-  power: TILE_ROLES.heating.power,
-  humidity: TILE_ROLES.heating.humidity,
-  nextChange: TILE_ROLES.heating.nextChange,
-  nextTarget: TILE_ROLES.heating.nextTarget,
+  /** Power (`heat` / `off`), target and room temperature. */
+  climate: { domain: 'climate' },
+  /** On follows the schedule, off is manual (or switched off). */
+  schedule: { domain: 'switch' },
+  /** Returns the room to its schedule. Press-only: the state is never read. */
+  resume: { domain: 'button' },
+  /** Heating power in percent, which grades the heat waves; without it they follow `demand` alone. */
+  power: { domain: 'sensor', optional: true },
+  /** The room's humidity. */
+  humidity: { domain: 'sensor', optional: true },
+  /** When the room's schedule next changes its target (a timestamp sensor). */
+  nextChange: { domain: 'sensor', optional: true },
+  /** The target the schedule changes to then. */
+  nextTarget: { domain: 'sensor', optional: true },
 } as const satisfies Record<string, RoleSpec>;
 
 export type TileType = keyof typeof TILE_ROLES;
@@ -117,12 +109,25 @@ type RoleIds<S extends Record<string, RoleSpec>> = {
 /** The entity IDs of one tile, by role. Optional roles may be absent. */
 export type TileEntities<T extends TileType> = RoleIds<(typeof TILE_ROLES)[T]>;
 
-/** Another room a heating tile shows and controls, with its own entities. */
+/** One room a heating tile shows and controls, with its own entities. */
 export type HeatingRoomConfig = {
-  /** The room's name, as the controls' title and in the room list. */
+  /** The room's name. */
   label: string;
   entities: RoleIds<typeof HEATING_ROOM_ROLES>;
 };
+
+/** A heating tile's room's entities together with the tile's whole-house ones. */
+export type HeatingEntities = TileEntities<'heating'> &
+  HeatingRoomConfig['entities'];
+
+/**
+ * The entities that `room` (by default the first, the room the panel is in)
+ * reads: its own and the tile's whole-house ones.
+ */
+export const heatingEntities = (
+  tile: TileConfig<'heating'>,
+  room: HeatingRoomConfig = tile.rooms[0],
+): HeatingEntities => ({ ...room.entities, ...tile.entities });
 
 /** Settings every tile may have, besides its entity roles. */
 export const COMMON_KEYS = ['id', 'type', 'label', 'col', 'row', 'w', 'h'];
@@ -131,7 +136,7 @@ export const COMMON_KEYS = ['id', 'type', 'label', 'col', 'row', 'w', 'h'];
 export const EXTRA_KEYS: Partial<Record<TileType, string[]>> = {
   weather: ['details', 'metric'],
   calendar: ['calendars'],
-  heating: ['roomLabel', 'rooms'],
+  heating: ['rooms'],
   ac: ['roomLabel'],
   door: ['timeoutSeconds', 'recentMinutes', 'liveView'],
 };
@@ -253,10 +258,8 @@ export type TileConfig<T extends TileType = TileType> = T extends TileType
       (T extends 'calendar' ? { calendars: CalendarSource[] } : unknown) &
       (T extends 'heating'
         ? {
-            /** The home room's name; the tile's `label` stands in when unset. */
-            roomLabel?: string;
-            /** The other rooms, in the order the room list shows them. */
-            rooms: HeatingRoomConfig[];
+            /** At least one room; the first is the room the panel is in. */
+            rooms: [HeatingRoomConfig, ...HeatingRoomConfig[]];
           }
         : unknown) &
       (T extends 'ac' ? { roomLabel: string } : unknown) &

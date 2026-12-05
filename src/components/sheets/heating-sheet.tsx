@@ -13,7 +13,7 @@ import {
 } from '@/components/climate/heating-history.tsx';
 import { TargetStepper } from '@/components/climate/target-stepper.tsx';
 import { HeatWavesIcon } from '@/components/icons/heat-waves-icon.tsx';
-import { DEFAULT_ROOM_LABEL, type TileConfig } from '@/config/config.ts';
+import { heatingEntities, type TileConfig } from '@/config/config.ts';
 import { IDLE_CLOSE_MS } from '@/config/constants.ts';
 import {
   useClimateCommands,
@@ -68,7 +68,7 @@ export const HeatingSheet = ({
   store?: HaStore;
   idleMs?: number;
 }) => {
-  const { entities } = tile;
+  const entities = heatingEntities(tile);
   const climate = useSnapshot(store, (s) => s.entities[entities.climate]);
   const schedule = useSnapshot(store, (s) => s.entities[entities.schedule]);
   const demand = useSnapshot(store, (s) => s.entities[entities.demand]);
@@ -182,7 +182,7 @@ export const HeatingSheet = ({
           onClick={togglePower}
         />
         <TargetStepper
-          currentLabel={`${tile.roomLabel ?? DEFAULT_ROOM_LABEL} now`}
+          currentLabel={`${tile.rooms[0].label} now`}
           targetLabel="Heating target"
           current={view.current}
           target={steps.shown}

@@ -1,4 +1,4 @@
-import { entitiesOf } from '@/dev/mock/entities.ts';
+import { heatingEntitiesOf } from '@/dev/mock/entities.ts';
 import { HEATING_STATES } from '@/dev/mock/scenarios/heating.ts';
 import { Chip, Group, useMockChanges } from '@/dev/mock/ui.tsx';
 
@@ -11,7 +11,7 @@ export const heatingPanel: MockPanel = {
   title: 'Heating',
   Panel: ({ mock }) => {
     useMockChanges(mock);
-    const { climate, demand, power, cloud } = entitiesOf('heating');
+    const { climate, demand, power, cloud } = heatingEntitiesOf();
     const state = mock.getState(climate);
     const attrs = state?.attributes ?? {};
     return (

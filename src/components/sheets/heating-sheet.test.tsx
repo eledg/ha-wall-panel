@@ -16,10 +16,17 @@ import { HeatingSheet, PRESS_MS } from './heating-sheet.tsx';
 const CLIMATE = entityId('heatingClimate');
 const SCHEDULE = entityId('heatingSchedule');
 
+/** The fixture heating tile with its room renamed. */
+const withRoomLabel = (label: string) => {
+  const tile = tileOf('heating');
+  const [room, ...rest] = tile.rooms;
+  return { ...tile, rooms: [{ ...room, label }, ...rest] } as typeof tile;
+};
+
 const setup = async ({
   state = 'schedule',
   onClose = vi.fn(),
-  roomLabel = tileOf('heating').roomLabel,
+  roomLabel = tileOf('heating').rooms[0].label,
 }: {
   state?: MockHeatingState;
   onClose?: () => void;
@@ -34,7 +41,7 @@ const setup = async ({
     render(
       <HaConnection store={store}>
         <HeatingSheet
-          tile={{ ...tileOf('heating'), roomLabel }}
+          tile={withRoomLabel(roomLabel)}
           store={store}
           onClose={onClose}
           idleMs={30_000}
@@ -324,13 +331,14 @@ describe('HeatingSheet', () => {
       const mock = createMockHa();
       const store = createHaStore(mock.deps);
       const tile = tileOf('heating');
-      const { power: _power, ...entities } = tile.entities;
+      const [room, ...rest] = tile.rooms;
+      const { power: _power, ...entities } = room.entities;
       await act(async () => {
         await store.start(mock.getAuth);
         render(
           <HaConnection store={store}>
             <HeatingSheet
-              tile={{ ...tile, entities }}
+              tile={{ ...tile, rooms: [{ ...room, entities }, ...rest] }}
               store={store}
               onClose={vi.fn()}
             />
