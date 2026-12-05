@@ -7,6 +7,7 @@ import {
   DEFAULT_WEATHER_DETAILS,
   DEFAULT_WEATHER_METRIC,
   EXTRA_KEYS,
+  HEATING_ROOM_ROLES,
   LIVE_VIEWS,
   TILE_ROLES,
   TILE_TYPES,
@@ -79,6 +80,27 @@ const calendar: Json = {
   },
 };
 
+/** One room of a heating tile: its name and entities. */
+const room: Json = {
+  type: 'object',
+  additionalProperties: false,
+  required: [
+    'label',
+    ...Object.entries(HEATING_ROOM_ROLES as Record<string, { optional?: true }>)
+      .filter(([, spec]) => !spec.optional)
+      .map(([role]) => role),
+  ],
+  properties: {
+    label: text("The room's name."),
+    ...Object.fromEntries(
+      Object.entries(HEATING_ROOM_ROLES).map(([role, spec]) => [
+        role,
+        text(`A ${spec.domain}.* entity ID.`),
+      ]),
+    ),
+  },
+};
+
 const count = (
   key: keyof typeof WEATHER_DETAILS_LIMITS,
   description: string,
@@ -147,6 +169,13 @@ const extras: Json = {
       "How the doorbell overlay shows the camera: WebRTC through HA's go2rtc (falling back to MJPEG, then snapshots), HA's MJPEG stream, or snapshots only.",
   },
   roomLabel: text('The room named in the "<room> now" caption.'),
+  rooms: {
+    type: 'array',
+    minItems: 1,
+    items: room,
+    description:
+      'The rooms, each with its own entities. The first is the room the panel is in.',
+  },
 };
 
 const common: Json = {
@@ -171,7 +200,7 @@ const tile = (type: TileType): Json => {
       'col',
       'row',
       ...roles.filter(([, spec]) => !spec.optional).map(([role]) => role),
-      ...own.filter((key) => key === 'calendars'),
+      ...own.filter((key) => key === 'calendars' || key === 'rooms'),
     ],
     properties: {
       type: { const: type },

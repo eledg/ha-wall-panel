@@ -9,6 +9,7 @@ import {
   DEFAULT_WEATHER_DETAILS,
   DEFAULT_WEATHER_METRIC,
   EXTRA_KEYS,
+  HEATING_ROOM_ROLES,
   LIVE_VIEWS,
   markConfigUnavailable,
   TILE_ROLES,
@@ -20,6 +21,7 @@ import {
 import type {
   CalendarSource,
   ConfigIssue,
+  HeatingRoomConfig,
   NightConfig,
   RuntimeConfig,
   TileConfig,
@@ -270,7 +272,8 @@ const parseExtras = (
     };
   if (type === 'calendar')
     return { calendars: parseCalendars(raw.calendars, at, problem) };
-  if (type === 'heating' || type === 'ac')
+  if (type === 'heating') return { rooms: parseRooms(raw.rooms, at, problem) };
+  if (type === 'ac')
     return {
       roomLabel: nonEmpty(raw, 'roomLabel', at, DEFAULT_ROOM_LABEL, problem),
     };
@@ -321,8 +324,21 @@ const parseEntities = (
   type: TileType,
   at: string,
   problem: Problem,
+) =>
+  parseRoles(
+    raw,
+    TILE_ROLES[type] as Record<string, { optional?: true }>,
+    at,
+    problem,
+  );
+
+/** The entity IDs of `specs` in `raw`. A missing required one becomes '' so `validateConfig` reports it. */
+const parseRoles = (
+  raw: Record<string, unknown>,
+  specs: Record<string, { optional?: true }>,
+  at: string,
+  problem: Problem,
 ) => {
-  const specs = TILE_ROLES[type] as Record<string, { optional?: true }>;
   const entities: Record<string, string> = {};
   for (const [role, spec] of Object.entries(specs)) {
     const value = raw[role];
@@ -484,6 +500,58 @@ const parseCalendars = (
     problem(path, 'must be an object with an "entity"');
     return { entity: '', label: '', color: CALENDAR_COLORS[0] };
   });
+};
+
+const ROOM_KEYS = new Set(['label', ...Object.keys(HEATING_ROOM_ROLES)]);
+
+/** One room of a heating tile: a `label` and its own entities. */
+const parseRoom = (
+  item: Record<string, unknown>,
+  path: string,
+  n: number,
+  problem: Problem,
+): HeatingRoomConfig => {
+  for (const key of Object.keys(item)) {
+    if (!ROOM_KEYS.has(key))
+      problem(`${path}.${key}`, 'is not a setting of a heating room');
+  }
+  if (item.label === undefined) problem(`${path}.label`, 'is missing');
+  return {
+    label: nonEmpty(item, 'label', path, `Room ${n + 1}`, problem),
+    entities: parseRoles(
+      item,
+      HEATING_ROOM_ROLES as Record<string, { optional?: true }>,
+      path,
+      problem,
+    ) as HeatingRoomConfig['entities'],
+  };
+};
+
+/**
+ * A heating tile's rooms, the first being the room the panel is in. There is
+ * always at least one: when none is usable, an empty one stands in so
+ * `validateConfig` reports its missing entities.
+ */
+const parseRooms = (
+  raw: unknown,
+  at: string,
+  problem: Problem,
+): TileConfig<'heating'>['rooms'] => {
+  const path = `${at}.rooms`;
+  if (!Array.isArray(raw) || raw.length === 0)
+    problem(path, 'must be a list of at least one room');
+  const rooms = (Array.isArray(raw) ? raw : []).flatMap(
+    (item: unknown, n): HeatingRoomConfig[] => {
+      if (isRecord(item)) return [parseRoom(item, `${path}[${n}]`, n, problem)];
+      problem(`${path}[${n}]`, 'must be an object with a "label" and entities');
+      return [];
+    },
+  );
+  const [
+    first = parseRoom({ label: 'Room' }, `${path}[0]`, 0, () => {}),
+    ...rest
+  ] = rooms;
+  return [first, ...rest];
 };
 
 /** Fetches and applies `config.json`. Never throws: a failure becomes an issue. */

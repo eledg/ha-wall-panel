@@ -171,9 +171,43 @@ door's camera.
 }
 ```
 
-A `heating` or `ac` tile may also set `roomLabel`, the room named in the caption
-above its current temperature on the controls screen ("Living room now"). Default:
-"Room".
+An `ac` tile may also set `roomLabel`, the room named in the caption above its
+current temperature on the controls screen ("Living room now"). Default: "Room".
+
+A `heating` tile has the whole house's `demand`, `cloud` and `boost`, and a list of
+`rooms` (at least one). Each room has a `label` and its own `climate`, `schedule`,
+`resume` and optional `power`, `humidity`, `nextChange` and `nextTarget`. **The first
+room is the one the panel is in.** A house with one heating zone lists one room. See
+[Heating](entities.md#heating) for which entities to use.
+
+```jsonc
+{
+  "type": "heating",
+  "col": 4,
+  "row": 3,
+  "demand": "binary_sensor.tado_home_heating_demand",
+  "cloud": "binary_sensor.tado_bridge_cloud_connection",
+  "boost": "button.tado_home_boost_all_zones",
+  "rooms": [
+    {
+      "label": "Office",
+      "climate": "climate.office_trv",
+      "schedule": "switch.office_schedule",
+      "resume": "button.office_resume_schedule",
+      "power": "sensor.office_heating_power", // optional, and so are the next three
+      "humidity": "sensor.office_humidity",
+      "nextChange": "sensor.office_next_schedule_change",
+      "nextTarget": "sensor.office_next_schedule_temperature",
+    },
+    {
+      "label": "Living Room",
+      "climate": "climate.living_room_trv",
+      "schedule": "switch.living_room_schedule",
+      "resume": "button.living_room_resume_schedule",
+    },
+  ],
+}
+```
 
 **Portrait.** If the display is turned so it is taller than wide, the 6 x 3 grid
 is replaced by two columns, and `col`, `row` and `h` are ignored. The tiles are

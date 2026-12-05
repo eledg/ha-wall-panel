@@ -12,7 +12,7 @@ import {
   getConfig,
   validateConfig,
 } from './config.ts';
-import type { RuntimeConfig } from './config.ts';
+import type { RuntimeConfig, TileConfig } from './config.ts';
 import { stripJsonComments } from './jsonc.ts';
 import type * as Load from './load.ts';
 // The example lives at the repo root, outside the `@` alias.
@@ -33,6 +33,12 @@ const toFile = ({ tiles, night, locale, timeZone }: RuntimeConfig) => ({
     ...tile,
     ...(label !== '' && { label }),
     ...entities,
+    ...('rooms' in tile && {
+      rooms: tile.rooms.map((room) => ({
+        label: room.label,
+        ...room.entities,
+      })),
+    }),
   })),
 });
 
@@ -298,37 +304,182 @@ describe('parseConfig', () => {
     ]);
   });
 
-  it('names the room of a heating or AC tile, "Room" by default', () => {
-    const base = { col: 1, row: 1, climate: 'climate.x' };
-    const heating = {
-      ...base,
-      type: 'heating',
-      schedule: 'switch.s',
-      demand: 'binary_sensor.d',
-      cloud: 'binary_sensor.c',
-      resume: 'button.r',
-      boost: 'button.b',
-    };
+  it('names the room of an AC tile, "Room" by default', () => {
     const ac = {
-      ...base,
+      col: 1,
+      row: 1,
       type: 'ac',
+      climate: 'climate.x',
       powerful: 'switch.p',
       economy: 'switch.e',
       quietFan: 'switch.q',
     };
     const { config, issues } = parseConfig({
       tiles: [
-        { ...heating, roomLabel: ' Study ' },
-        { ...heating, col: 2 },
-        { ...ac, col: 3, roomLabel: 'Office' },
-        { ...ac, col: 4 },
+        { ...ac, roomLabel: ' Office ' },
+        { ...ac, col: 2 },
       ],
     });
 
     expect(issues).toEqual([]);
     expect(
       config.tiles.map((t) => ('roomLabel' in t ? t.roomLabel : undefined)),
-    ).toEqual(['Study', 'Room', 'Office', 'Room']);
+    ).toEqual(['Office', 'Room']);
+  });
+
+  const heatingTile = {
+    type: 'heating',
+    col: 1,
+    row: 1,
+    demand: 'binary_sensor.demand',
+    cloud: 'binary_sensor.bridge',
+    boost: 'button.boost_all',
+  };
+  const office = {
+    label: 'Office',
+    climate: 'climate.office',
+    schedule: 'switch.office_schedule',
+    resume: 'button.office_resume',
+  };
+
+  it('reads a heating tile with one room', () => {
+    const { config, issues } = parseConfig({
+      tiles: [{ ...heatingTile, rooms: [office] }],
+    });
+
+    expect(issues).toEqual([]);
+    expect(config.tiles[0]).toMatchObject({
+      entities: {
+        demand: 'binary_sensor.demand',
+        cloud: 'binary_sensor.bridge',
+        boost: 'button.boost_all',
+      },
+      rooms: [
+        {
+          label: 'Office',
+          entities: {
+            climate: 'climate.office',
+            schedule: 'switch.office_schedule',
+            resume: 'button.office_resume',
+          },
+        },
+      ],
+    });
+  });
+
+  it('reads several heating rooms in order, each with its own entities', () => {
+    const { config, issues } = parseConfig({
+      tiles: [
+        {
+          ...heatingTile,
+          rooms: [
+            {
+              ...office,
+              humidity: 'sensor.office_humidity',
+              nextChange: 'sensor.office_next_change',
+              nextTarget: 'sensor.office_next_target',
+            },
+            {
+              label: ' Living Room ',
+              climate: 'climate.living',
+              schedule: 'switch.living_schedule',
+              resume: 'button.living_resume',
+              power: 'sensor.living_power',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(issues).toEqual([]);
+    const tile = config.tiles[0] as TileConfig<'heating'>;
+    expect(tile.rooms).toEqual([
+      {
+        label: 'Office',
+        entities: {
+          climate: 'climate.office',
+          schedule: 'switch.office_schedule',
+          resume: 'button.office_resume',
+          humidity: 'sensor.office_humidity',
+          nextChange: 'sensor.office_next_change',
+          nextTarget: 'sensor.office_next_target',
+        },
+      },
+      {
+        label: 'Living Room',
+        entities: {
+          climate: 'climate.living',
+          schedule: 'switch.living_schedule',
+          resume: 'button.living_resume',
+          power: 'sensor.living_power',
+        },
+      },
+    ]);
+    expect(validateConfig({ tiles: [tile] })).toEqual([]);
+  });
+
+  it('needs at least one heating room, and flags its missing entities', () => {
+    const { config, issues } = parseConfig({
+      tiles: [heatingTile, { ...heatingTile, col: 2, rooms: [] }],
+    });
+
+    expect(issues).toEqual([
+      { key: 'tiles[0].rooms', message: 'must be a list of at least one room' },
+      { key: 'tiles[1].rooms', message: 'must be a list of at least one room' },
+    ]);
+    expect(validateConfig({ tiles: config.tiles.slice(0, 1) })).toEqual([
+      { key: 'tiles[0].rooms[0].climate', message: 'entity ID is missing' },
+      { key: 'tiles[0].rooms[0].schedule', message: 'entity ID is missing' },
+      { key: 'tiles[0].rooms[0].resume', message: 'entity ID is missing' },
+    ]);
+  });
+
+  it('reports bad heating rooms, and room roles on the tile itself', () => {
+    const { config, issues } = parseConfig({
+      tiles: [
+        {
+          ...heatingTile,
+          climate: 'climate.office',
+          rooms: [
+            { climate: 'climate.a', schedule: 'switch.a', resume: 'button.a' },
+            {
+              label: 'B',
+              climate: 'climate.b',
+              resume: 'button.b',
+              boost: 'button.b_boost',
+              schedule: 7,
+            },
+            'Office',
+          ],
+        },
+      ],
+    });
+
+    expect(issues).toEqual([
+      {
+        key: 'tiles[0].climate',
+        message: 'is not a setting of a heating tile',
+      },
+      { key: 'tiles[0].rooms[0].label', message: 'is missing' },
+      {
+        key: 'tiles[0].rooms[1].boost',
+        message: 'is not a setting of a heating room',
+      },
+      {
+        key: 'tiles[0].rooms[1].schedule',
+        message: 'entity ID must be a string',
+      },
+      {
+        key: 'tiles[0].rooms[2]',
+        message: 'must be an object with a "label" and entities',
+      },
+    ]);
+    const tile = config.tiles[0] as TileConfig<'heating'>;
+    expect(tile.rooms.map((room) => room.label)).toEqual(['Room 1', 'B']);
+    expect(validateConfig({ tiles: [tile] })).toContainEqual({
+      key: 'tiles[0].rooms[1].schedule',
+      message: 'entity ID is missing',
+    });
   });
 
   it('rejects a roomLabel that is empty or on another type of tile', () => {

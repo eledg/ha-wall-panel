@@ -1,4 +1,4 @@
-import { firstTile } from '@/config/config.ts';
+import { firstTile, heatingEntities } from '@/config/config.ts';
 import type { TileType } from '@/config/config.ts';
 import { mockConfig } from '@/dev/mock/config.ts';
 
@@ -14,7 +14,7 @@ const weather = tileOf('weather').entities;
 const [family, birthdays, f1] = tileOf('calendar').calendars;
 const ac = tileOf('ac').entities;
 const room = tileOf('temperature').entities;
-const heating = tileOf('heating').entities;
+const heating = heatingEntities(tileOf('heating'));
 const door = tileOf('door').entities;
 
 /** Fixture entity IDs by short name, for tests that read one entity. */

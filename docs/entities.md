@@ -21,13 +21,17 @@ domain shown. A tile type may appear any number of times.
 | `temperature` | `temperature`   | `sensor`        | `state`                                                                                                                                 | Room temperature + sheet. See [Room temperature](#room-temperature).            |
 |               | `humidity`      | `sensor`        | `state`                                                                                                                                 | Room humidity.                                                                  |
 |               | `battery`       | `sensor`        | `state`                                                                                                                                 | Optional. Room sensor battery; diagnostics only.                                |
-| `heating`     | `climate`       | `climate`       | `state`, `temperature`, `current_temperature`, `min_temp`, `max_temp`                                                                   | Central heating. See [Heating](#heating).                                       |
-|               | `schedule`      | `switch`        | `state`                                                                                                                                 | Heating control: on follows the schedule.                                       |
-|               | `demand`        | `binary_sensor` | `state`                                                                                                                                 | Boiler demand, whole house.                                                     |
-|               | `power`         | `sensor`        | `state`                                                                                                                                 | Optional. Heating power in percent; grades the heat waves.                      |
+| `heating`     | `demand`        | `binary_sensor` | `state`                                                                                                                                 | Boiler demand, whole house. See [Heating](#heating).                            |
 |               | `cloud`         | `binary_sensor` | `state`                                                                                                                                 | Heating cloud link; `off` makes the heating unavailable.                        |
-|               | `resume`        | `button`        | none (press only)                                                                                                                       | Heating: Resume schedule.                                                       |
-|               | `boost`         | `button`        | none (press only)                                                                                                                       | Heating: Boost.                                                                 |
+|               | `boost`         | `button`        | none (press only)                                                                                                                       | Heating: Boost, every room.                                                     |
+|               | `rooms`         |                 |                                                                                                                                         | At least one; the first is the panel's room. Each has the roles below.          |
+| (each room)   | `climate`       | `climate`       | `state`, `temperature`, `current_temperature`, `min_temp`, `max_temp`                                                                   | The room's thermostat. See [Rooms](#rooms).                                     |
+|               | `schedule`      | `switch`        | `state`                                                                                                                                 | Heating control: on follows the schedule.                                       |
+|               | `resume`        | `button`        | none (press only)                                                                                                                       | Resume the room's schedule.                                                     |
+|               | `power`         | `sensor`        | `state`                                                                                                                                 | Optional. Heating power in percent; grades the heat waves.                      |
+|               | `humidity`      | `sensor`        | `state`                                                                                                                                 | Optional. The room's humidity.                                                  |
+|               | `nextChange`    | `sensor`        | `state` (a timestamp)                                                                                                                   | Optional. When the room's schedule next changes its target.                     |
+|               | `nextTarget`    | `sensor`        | `state`                                                                                                                                 | Optional. The target it changes to.                                             |
 | `door`        | `ring`          | `event`         | `state`, `event_type`                                                                                                                   | The doorbell's ring. See [Doorbell](#doorbell).                                 |
 |               | `camera`        | `camera`        | `state`                                                                                                                                 | The doorbell's camera.                                                          |
 |               | `packageCamera` | `camera`        | `state`, `access_token`                                                                                                                 | Optional. A camera on the doorstep, shown small beside the main one.            |
@@ -281,6 +285,21 @@ needs. The tile shows the
 target (or "Off"), with no humidity, as in the design; the sheet shows the room
 temperature from the `climate` entity, the room the heating controls.
 
+### Rooms
+
+A heating tile lists its `rooms` (Tado zones), at least one. **The first is the room
+the panel is in**; a house with one heating zone lists just that. Each room has a
+`label` and its own entities. `demand`, `cloud` and `boost` are on the tile: Tado has
+one boiler demand, one cloud link (use the bridge's, not one device's) and boosts
+every room at once.
+
+Tado Hijack names the room entities after the zone: `switch.<zone>_schedule`,
+`button.<zone>_resume_schedule`, `sensor.<zone>_heating_power`,
+`sensor.<zone>_humidity`, `sensor.<zone>_next_schedule_change` and
+`sensor.<zone>_next_schedule_temperature`. Each room's `climate` is its thermostat,
+added to HA through Matter (Tado X: share each device from the Tado app); a room
+with a sensor as well as radiator thermostats uses the sensor's, as Tado does.
+
 Two signals, kept separate (`heating-model.ts`):
 
 | State    | Power (`climate`) | Control (`schedule`) |
@@ -328,7 +347,7 @@ Two signals, kept separate (`heating-model.ts`):
 
 ### Heating system
 
-The tile needs seven roles (see the table above), and the logic follows Tado's
+The tile needs six roles, three for the house and three per room (see the table above; `power` and the rest are optional), and the logic follows Tado's
 behaviour: control from a schedule switch, the "Paused" state, a cloud sensor for
 stale data, and resume and boost buttons. Nothing about it is configurable by
 provider.
@@ -347,7 +366,7 @@ gives (names vary with your home and zone):
 
 | Setting    | Tado Hijack entity                                                                                        |
 | ---------- | --------------------------------------------------------------------------------------------------------- |
-| `climate`  | From HomeKit or Matter, e.g. `climate.living_room`                                                        |
+| `climate`  | From HomeKit or Matter, e.g. `climate.living_room` (Tado X: one per room, see [Rooms](#rooms))            |
 | `schedule` | `switch.<zone>_schedule`                                                                                  |
 | `demand`   | `binary_sensor.tado_<home>_heating_demand`                                                                |
 | `power`    | `sensor.<zone>_heating_power`                                                                             |
@@ -355,7 +374,7 @@ gives (names vary with your home and zone):
 | `resume`   | `button.<zone>_resume_schedule`                                                                           |
 | `boost`    | `button.tado_<home>_boost_all_zones` (no per-zone boost)                                                  |
 
-**A different heating system** needs all seven roles with the same meanings.
+**A different heating system** needs all six roles with the same meanings.
 Template entities might fill the gaps; that is untested.
 
 **No `provider` setting (decided, for now).** Nothing in the tile varies by

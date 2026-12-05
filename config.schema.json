@@ -409,12 +409,10 @@
               "type",
               "col",
               "row",
-              "climate",
-              "schedule",
               "demand",
               "cloud",
-              "resume",
-              "boost"
+              "boost",
+              "rooms"
             ],
             "properties": {
               "type": {
@@ -450,45 +448,77 @@
                 "minimum": 1,
                 "description": "Rows spanned. Default 1."
               },
-              "climate": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A climate.* entity ID."
-              },
-              "schedule": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A switch.* entity ID."
-              },
               "demand": {
                 "type": "string",
                 "minLength": 1,
                 "description": "A binary_sensor.* entity ID."
-              },
-              "power": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A sensor.* entity ID."
               },
               "cloud": {
                 "type": "string",
                 "minLength": 1,
                 "description": "A binary_sensor.* entity ID."
               },
-              "resume": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A button.* entity ID."
-              },
               "boost": {
                 "type": "string",
                 "minLength": 1,
                 "description": "A button.* entity ID."
               },
-              "roomLabel": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The room named in the \"<room> now\" caption."
+              "rooms": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "climate",
+                    "schedule",
+                    "resume"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The room's name."
+                    },
+                    "climate": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A climate.* entity ID."
+                    },
+                    "schedule": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A switch.* entity ID."
+                    },
+                    "resume": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A button.* entity ID."
+                    },
+                    "power": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "humidity": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "nextChange": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    },
+                    "nextTarget": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    }
+                  }
+                },
+                "description": "The rooms, each with its own entities. The first is the room the panel is in."
               }
             }
           },
