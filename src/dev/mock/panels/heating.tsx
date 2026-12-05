@@ -1,4 +1,6 @@
-import { heatingEntitiesOf } from '@/dev/mock/entities.ts';
+import { useState } from 'preact/hooks';
+
+import { heatingEntitiesOf, heatingTileOf } from '@/dev/mock/entities.ts';
 import { HEATING_STATES } from '@/dev/mock/scenarios/heating.ts';
 import { Chip, Group, useMockChanges } from '@/dev/mock/ui.tsx';
 
@@ -11,7 +13,17 @@ export const heatingPanel: MockPanel = {
   title: 'Heating',
   Panel: ({ mock }) => {
     useMockChanges(mock);
-    const { climate, demand, power, cloud } = heatingEntitiesOf();
+    const { rooms } = heatingTileOf();
+    // The room the state, power and entity chips act on.
+    const [room, setRoom] = useState(0);
+    const { climate, demand, power, cloud } = heatingEntitiesOf(room);
+    const single = new URLSearchParams(location.search).get('rooms') === 'one';
+    const switchHouse = () => {
+      const url = new URL(location.href);
+      if (single) url.searchParams.delete('rooms');
+      else url.searchParams.set('rooms', 'one');
+      location.assign(url);
+    };
     const state = mock.getState(climate);
     const attrs = state?.attributes ?? {};
     return (
@@ -19,15 +31,33 @@ export const heatingPanel: MockPanel = {
         <p class="mb-3 font-mono text-small text-fg-dim">
           {climate}: {state?.state ?? 'missing'}
           {state && ` · target ${String(attrs.temperature ?? '–')}°`}
-          {` · ${mock.getHeating()}`}
+          {` · ${mock.getHeating(room)}`}
           {` · demand ${mock.getState(demand)?.state ?? '–'}`}
         </p>
+        <Group label="House">
+          <Chip active={single} onClick={switchHouse}>
+            One room (reloads)
+          </Chip>
+        </Group>
+        {rooms.length > 1 && (
+          <Group label="Room the chips below act on">
+            {rooms.map((r, i) => (
+              <Chip
+                key={r.label}
+                active={room === i}
+                onClick={() => setRoom(i)}
+              >
+                {r.label}
+              </Chip>
+            ))}
+          </Group>
+        )}
         <Group label="HA sets state (power × control)">
           {HEATING_STATES.map((heating) => (
             <Chip
               key={heating}
-              active={mock.getHeating() === heating}
-              onClick={() => mock.setHeating(heating)}
+              active={mock.getHeating(room) === heating}
+              onClick={() => mock.setHeating(heating, room)}
             >
               {label(heating)}
             </Chip>
@@ -47,8 +77,8 @@ export const heatingPanel: MockPanel = {
           {[0, 20, 59, 80].map((percent) => (
             <Chip
               key={percent}
-              active={mock.getState(power!)?.state === String(percent)}
-              onClick={() => mock.setHeatingPower(percent)}
+              active={mock.getState(power ?? '')?.state === String(percent)}
+              onClick={() => mock.setHeatingPower(percent, room)}
             >
               {`${percent}%`}
             </Chip>
@@ -56,7 +86,10 @@ export const heatingPanel: MockPanel = {
         </Group>
         <Group label="Entities">
           <Chip onClick={() => mock.setUnavailable(climate)}>
-            Heating unavailable
+            Room unavailable
+          </Chip>
+          <Chip onClick={() => mock.clearHeatingTarget(room)}>
+            Unknown target
           </Chip>
           <Chip
             active={mock.getState(cloud)?.state === 'off'}
@@ -69,8 +102,8 @@ export const heatingPanel: MockPanel = {
           >
             Cloud connection lost
           </Chip>
-          <Chip onClick={() => mock.setHeating('schedule')}>
-            Heating back (schedule)
+          <Chip onClick={() => mock.setHeating('schedule', room)}>
+            Room back (schedule)
           </Chip>
         </Group>
         <Group label="Fetches and calls">

@@ -11,9 +11,15 @@ export const entitiesOf = <T extends TileType>(type: T): TileEntities<T> => {
   return tile.entities as TileEntities<T>;
 };
 
-/** The heating tile's whole-house entities and its first room's, which the mock's panel acts on. */
-export const heatingEntitiesOf = () => {
+/** The mock's heating tile, which its panel acts on. */
+export const heatingTileOf = () => {
   const tile = firstTile('heating');
   if (!tile) throw new Error('The mock needs a heating tile in its config');
-  return heatingEntities(tile);
+  return tile;
+};
+
+/** A heating room's entities (the first by default) with the house's. */
+export const heatingEntitiesOf = (room = 0) => {
+  const tile = heatingTileOf();
+  return heatingEntities(tile, tile.rooms[room]);
 };

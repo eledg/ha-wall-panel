@@ -133,7 +133,17 @@ export const useTargetSteps = <S>({
 }) => {
   const [guess, setGuess] = useState<number>();
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  /** The call waiting out the debounce, if any. */
+  const queuedRef = useRef<() => void>(undefined);
+  // Closing the controls (or switching room) mid-debounce still sends the
+  // target the taps chose, rather than dropping it.
+  useEffect(
+    () => () => {
+      clearTimeout(timerRef.current);
+      queuedRef.current?.();
+    },
+    [],
+  );
   const reported = targetOf(state);
 
   const step = (direction: 1 | -1) => {
@@ -141,6 +151,7 @@ export const useTargetSteps = <S>({
     if (from === undefined || reported === undefined) return;
     const next = stepTarget(from, direction, limits);
     clearTimeout(timerRef.current);
+    queuedRef.current = undefined;
     if (next === reported) {
       // Back where HA already is: nothing to send.
       setGuess(undefined);
@@ -153,13 +164,16 @@ export const useTargetSteps = <S>({
       done: (s) => targetOf(s) === next,
     };
     commands.begin(command);
-    timerRef.current = setTimeout(() => {
+    const send = () => {
+      queuedRef.current = undefined;
       call(next).catch((err: unknown) => {
         console.error(`${name} target failed`, err);
         setGuess(undefined);
         commands.fail(command);
       });
-    }, TARGET_DEBOUNCE_MS);
+    };
+    queuedRef.current = send;
+    timerRef.current = setTimeout(send, TARGET_DEBOUNCE_MS);
   };
 
   return {

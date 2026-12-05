@@ -4,6 +4,8 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HaConnection } from '@/components/layout/ha-connection.tsx';
+import { firstTile, type RuntimeConfig } from '@/config/config.ts';
+import { mockConfig, singleRoomConfig } from '@/dev/mock/config.ts';
 import { createMockHa } from '@/dev/mock/engine.ts';
 import type { MockHeatingState } from '@/dev/mock/scenarios/heating.ts';
 import { TARGET_DEBOUNCE_MS } from '@/hooks/use-climate-commands.ts';
@@ -16,23 +18,29 @@ import { HeatingSheet, PRESS_MS } from './heating-sheet.tsx';
 const CLIMATE = entityId('heatingClimate');
 const SCHEDULE = entityId('heatingSchedule');
 
-/** The fixture heating tile with its room renamed. */
-const withRoomLabel = (label: string) => {
-  const tile = tileOf('heating');
-  const [room, ...rest] = tile.rooms;
-  return { ...tile, rooms: [{ ...room, label }, ...rest] } as typeof tile;
-};
+/** The fixture's heating rooms after the first. */
+const room = (index: number) => tileOf('heating').rooms[index]!;
+
+/** The sheet's title. */
+const title = () => document.querySelector('h2')?.textContent;
 
 const setup = async ({
   state = 'schedule',
   onClose = vi.fn(),
   roomLabel = tileOf('heating').rooms[0].label,
+  config = mockConfig,
+  idleMs = 30_000,
 }: {
   state?: MockHeatingState;
   onClose?: () => void;
   roomLabel?: string;
+  /** The fixture with five rooms, or `singleRoomConfig`. */
+  config?: RuntimeConfig;
+  idleMs?: number;
 } = {}) => {
-  const mock = createMockHa();
+  const tile = firstTile('heating', config)!;
+  const [first, ...others] = tile.rooms;
+  const mock = createMockHa(config);
   const store = createHaStore(mock.deps);
   const spy = vi.spyOn(store, 'callService');
   await act(async () => {
@@ -41,10 +49,10 @@ const setup = async ({
     render(
       <HaConnection store={store}>
         <HeatingSheet
-          tile={withRoomLabel(roomLabel)}
+          tile={{ ...tile, rooms: [{ ...first, label: roomLabel }, ...others] }}
           store={store}
           onClose={onClose}
-          idleMs={30_000}
+          idleMs={idleMs}
         />
       </HaConnection>,
       document.body,
@@ -65,23 +73,32 @@ afterEach(() => {
 });
 
 describe('HeatingSheet', () => {
-  it('names the room in the current-temperature caption', async () => {
+  it('is titled with the room the panel is in', async () => {
     await setup({ roomLabel: 'Study' });
 
-    expect(document.body.textContent).toContain('Study now');
-    expect(document.body.textContent).not.toContain('Living room now');
+    expect(title()).toBe('Study');
   });
 
-  it('shows the status, room temperature and target', async () => {
+  it("shows the status, the room's temperature, humidity and target, and its next change", async () => {
     await setup();
     const text = document.body.textContent;
 
-    expect(text).toContain('Central heating');
-    expect(text).toContain('Following schedule');
-    expect(text).toContain('Living room now');
+    expect(text).toContain('Following schedule · Schedule: 5.0° at 22:00');
+    expect(text).toContain('Now');
     expect(text).toContain('19.9°');
+    expect(text).toContain('Humidity');
+    expect(text).toContain('53%');
     expect(text).toContain('20.0°');
     expect(text).not.toMatch(/zone/i);
+  });
+
+  it('leaves the next change out while the room is off', async () => {
+    const { mock } = await setup();
+
+    await act(() => mock.controls.setHeating('off'));
+
+    expect(document.body.textContent).toContain('Heating off');
+    expect(document.body.textContent).not.toContain('22:00');
   });
 
   it('shows the paused line, with no countdown, and an unlit power button', async () => {
@@ -395,6 +412,162 @@ describe('HeatingSheet', () => {
   it('marks the schedule switch as the source of control', async () => {
     const { mock } = await setup();
     expect(mock.controls.getState(SCHEDULE)?.state).toBe('on');
+  });
+
+  describe('one room', () => {
+    it('has no room list, and Boost is plain Boost', async () => {
+      const { button } = await setup({ config: singleRoomConfig });
+
+      expect(title()).toBe('Office');
+      expect(document.body.textContent).not.toContain('All rooms');
+      expect(button('Boost').textContent).toBe('Boost');
+    });
+  });
+
+  describe('several rooms', () => {
+    it('labels Boost as every room', async () => {
+      const { button } = await setup();
+
+      expect(button('Boost').textContent).toBe('Boost all rooms');
+    });
+
+    it('lists every room, its own first and tagged', async () => {
+      const { press } = await setup();
+
+      await press('All rooms (5)');
+
+      expect(title()).toBe('All rooms');
+      expect(document.body.textContent).toContain('5 rooms · boiler heating');
+      const rows = [
+        ...document.querySelectorAll('[aria-label="Rooms"] button'),
+      ];
+      expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+        'Office, this room',
+        'Living Room',
+        'Master Bedroom',
+        "Kids' Room",
+        'Spare Room',
+      ]);
+      expect(rows[4]!.textContent).toContain('Manual');
+      expect(rows[4]!.textContent).toContain('24.2°');
+      expect(rows[4]!.textContent).toContain('25.0°');
+    });
+
+    it("opens a room and acts on that room's thermostat alone", async () => {
+      vi.useFakeTimers();
+      const { press, spy } = await setup();
+
+      await press('All rooms (5)');
+      await press('Spare Room');
+      expect(title()).toBe('Spare Room');
+      await press('Raise');
+      await act(() => {
+        vi.advanceTimersByTime(TARGET_DEBOUNCE_MS);
+      });
+
+      expect(spy).toHaveBeenCalledWith(
+        'climate',
+        room(4).entities.climate,
+        'set_temperature',
+        { temperature: 25.5 },
+      );
+    });
+
+    it('resumes the open room only', async () => {
+      const { press, spy } = await setup();
+
+      await press('All rooms (5)');
+      await press('Spare Room');
+      await press('Resume schedule');
+
+      expect(spy).toHaveBeenLastCalledWith(
+        'button',
+        room(4).entities.resume,
+        'press',
+      );
+    });
+
+    it('goes back to the list and to its own room from another', async () => {
+      const { press } = await setup();
+
+      await press('All rooms (5)');
+      await press('Living Room');
+      await press('‹ All rooms');
+      expect(title()).toBe('All rooms');
+      await press('Living Room');
+      await press('Office');
+      expect(title()).toBe('Office');
+      await press('All rooms (5)');
+      await press('‹ Office');
+      expect(title()).toBe('Office');
+    });
+
+    it('still sends a target when the room changes mid-debounce', async () => {
+      vi.useFakeTimers();
+      const { press, spy } = await setup();
+
+      await press('Raise');
+      await press('All rooms (5)');
+
+      expect(spy).toHaveBeenCalledWith('climate', CLIMATE, 'set_temperature', {
+        temperature: 20.5,
+      });
+    });
+
+    it('greys out a room whose thermostat is offline, and only that room', async () => {
+      const { mock, press, button } = await setup();
+      await act(() => mock.controls.setUnavailable(room(1).entities.climate));
+
+      await press('All rooms (5)');
+      expect(button('Living Room').textContent).toContain('Unavailable');
+      expect(button('Spare Room').textContent).toContain('Manual');
+
+      await press('Living Room');
+      expect(button('Heating power').disabled).toBe(true);
+      await press('Office');
+      expect(button('Heating power').disabled).toBe(false);
+    });
+
+    it('shows a dash and no − / + for a room with no target', async () => {
+      const { mock, press, button } = await setup();
+      await act(() => mock.controls.clearHeatingTarget(1));
+
+      await press('All rooms (5)');
+      expect(button('Living Room').textContent).toContain('—');
+
+      await press('Living Room');
+      expect(button('Raise').disabled).toBe(true);
+      expect(button('Lower').disabled).toBe(true);
+      expect(button('Heating power').disabled).toBe(false);
+    });
+
+    it('makes every room unavailable when the cloud link drops', async () => {
+      const { mock, press } = await setup();
+      await act(() => mock.controls.setState(entityId('heatingCloud'), 'off'));
+
+      await press('All rooms (5)');
+
+      expect(document.body.textContent).toContain('Heating unavailable');
+      const rows = [
+        ...document.querySelectorAll('[aria-label="Rooms"] button'),
+      ];
+      expect(
+        rows.every((row) => row.textContent?.includes('Unavailable')),
+      ).toBe(true);
+    });
+
+    it('closes the room list after the idle time', async () => {
+      vi.useFakeTimers();
+      const onClose = vi.fn();
+      const { press } = await setup({ onClose, idleMs: 1000 });
+
+      await press('All rooms (5)');
+      await act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+
+      expect(onClose).toHaveBeenCalled();
+    });
   });
 
   it('closes with the Close button', async () => {

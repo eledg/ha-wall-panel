@@ -67,6 +67,28 @@ test('heating: the sheet', async ({ page }) => {
   await expect(page).toHaveScreenshot('heating-sheet.png');
 });
 
+test('heating: the room list', async ({ page }) => {
+  await page.getByRole('button', { name: /^Heating/ }).click();
+  await page.getByRole('button', { name: 'All rooms (5)' }).click();
+  await expect(page.getByRole('heading', { name: 'All rooms' })).toBeVisible();
+  await expect(page).toHaveScreenshot('heating-rooms.png');
+});
+
+test('heating: a single-room house has no room list', async ({ page }) => {
+  await page.goto('/?rooms=one');
+  await page.addStyleTag({
+    content:
+      '#mock-overlay { display: none !important; } .dash-grid { transform: none !important; }',
+  });
+  await page.getByRole('button', { name: /^Heating/ }).click();
+  await expect(
+    page.getByRole('img', { name: /Heating power peaked/ }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /All rooms/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Boost' })).toBeVisible();
+  await expect(page).toHaveScreenshot('heating-sheet-one-room.png');
+});
+
 test('weather: the sheet', async ({ page }) => {
   await page.getByRole('button', { name: /Sunny/ }).click();
   await expect(page.getByRole('dialog')).toBeVisible();

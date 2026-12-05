@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { entityRefs } from '@/config/config.ts';
 import { createHaStore } from '@/services/ha/store.ts';
-import { entityId } from '@/tests/ids.ts';
+import { entityId, tileOf } from '@/tests/ids.ts';
 
-import { mockConfig } from './config.ts';
+import { mockConfig, singleRoomConfig } from './config.ts';
 import { createMockHa, UNRELATED_ID } from './engine.ts';
 
 const LIGHT = entityId('light');
@@ -16,6 +16,8 @@ const AC_SWITCHES = [
   entityId('acEconomy'),
   entityId('acQuietFan'),
 ];
+/** Every heating entity: the house's and each room's. */
+const HEATING = entityRefs({ tiles: [tileOf('heating')] }).map(({ id }) => id);
 const CALENDARS = [
   entityId('calendarFamily'),
   entityId('calendarF1'),
@@ -54,16 +56,10 @@ describe('createMockHa', () => {
         entityId('roomTemperature'),
         entityId('roomHumidity'),
         entityId('roomBattery'),
-        entityId('heatingClimate'),
-        entityId('heatingSchedule'),
-        entityId('heatingDemand'),
-        entityId('heatingPower'),
+        ...HEATING,
         entityId('doorRing'),
         entityId('doorCamera'),
         entityId('doorPackageCamera'),
-        entityId('heatingCloud'),
-        entityId('heatingResume'),
-        entityId('heatingBoost'),
         ...CALENDARS,
         mockConfig.night.overrideSwitch!,
         UNRELATED_ID,
@@ -456,12 +452,59 @@ describe('mock heating', () => {
   });
 
   it('switching off by hand sets control to off and clears demand', async () => {
-    const mock = createMockHa();
+    const mock = createMockHa(singleRoomConfig);
 
     await call(mock, 'climate', 'set_hvac_mode', climate, { hvac_mode: 'off' });
 
     expect(mock.controls.getHeating()).toBe('off');
     expect(mock.controls.getState(demand)?.state).toBe('off');
+  });
+
+  it('keeps the boiler demand while another room still asks for heat', async () => {
+    const mock = createMockHa();
+
+    await call(mock, 'climate', 'set_hvac_mode', climate, { hvac_mode: 'off' });
+
+    expect(mock.controls.getHeating()).toBe('off');
+    expect(mock.controls.getState(demand)?.state).toBe('on');
+  });
+
+  it("acts on another room's climate and resume button alone", async () => {
+    const mock = createMockHa();
+    const spare = tileOf('heating').rooms[4]!.entities;
+
+    await call(mock, 'climate', 'set_temperature', spare.climate, {
+      temperature: 18,
+    });
+    expect(mock.controls.getHeating(4)).toBe('manual');
+    expect(mock.controls.getState(spare.climate)?.attributes.temperature).toBe(
+      18,
+    );
+    expect(mock.controls.getHeating()).toBe('schedule');
+
+    await call(mock, 'button', 'press', spare.resume);
+    expect(mock.controls.getHeating(4)).toBe('schedule');
+  });
+
+  it('boosts every room', async () => {
+    const mock = createMockHa();
+
+    await call(mock, 'button', 'press', entityId('heatingBoost'));
+
+    expect(
+      tileOf('heating').rooms.map((_, i) => mock.controls.getHeating(i)),
+    ).toEqual(['manual', 'manual', 'manual', 'manual', 'manual']);
+  });
+
+  it("can take a room's target away", () => {
+    const mock = createMockHa();
+
+    mock.controls.clearHeatingTarget(1);
+
+    const living = tileOf('heating').rooms[1]!.entities.climate;
+    expect(mock.controls.getState(living)?.attributes).not.toHaveProperty(
+      'temperature',
+    );
   });
 
   it('a manual target ends the schedule', async () => {

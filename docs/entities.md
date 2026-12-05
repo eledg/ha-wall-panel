@@ -279,11 +279,25 @@ built from the same two sensors:
 ## Heating
 
 The Heating tile (`components/tiles/heating-tile.tsx`) and its sheet
-(`heating-sheet.tsx`) show the **whole-house** heating. **They are built around
-[Tado](https://www.tado.com)**; see [Heating system](#heating-system) for what that
-needs. The tile shows the
-target (or "Off"), with no humidity, as in the design; the sheet shows the room
-temperature from the `climate` entity, the room the heating controls.
+(`heating-sheet.tsx`) control **the room the panel is in**, the tile's first room.
+**They are built around [Tado](https://www.tado.com)**; see
+[Heating system](#heating-system) for what that needs. The tile shows that room's
+target (or "Off"), with no humidity, as in the design, and its heat waves follow
+that room's `power`. The sheet is titled with the room and shows its temperature
+(from its `climate`), its humidity and, while it is heating, its next schedule
+change ("Following schedule · Schedule: 5.0° at 22:00").
+
+With more than one room the sheet's header has **All rooms (n)**, which opens the
+room list (`components/climate/heating-rooms.tsx`): each room's state, temperature,
+target and heat waves, the panel's room first and tagged "This room", and a
+status line with the room count and whether the boiler is heating. A row opens
+that room's controls, which act on that room's `climate`, `schedule` and `resume`
+alone; their header leads back to the list and to the panel's room. A room whose
+`climate` or `schedule` is unusable is greyed on its own. Boost is labelled
+**Boost all rooms**, as Tado boosts every room. The sheet always opens on the
+panel's room. With one room there is no list and Boost is plain **Boost**, as
+before. A target tapped in just before switching room or closing the sheet is
+still sent.
 
 ### Rooms
 
@@ -324,8 +338,8 @@ Two signals, kept separate (`heating-model.ts`):
   (non-OpenTherm) boiler the percentage is Tado's estimate, not a signal the
   boiler receives. A `power` that is missing or not a number falls back to all or
   none by `demand`.
-- **Unavailable**: the climate or schedule entity unusable, or
-  `cloud` `off`. The cloud
+- **Unavailable**: a room's climate or schedule entity unusable (that room
+  only), or `cloud` `off` (every room). The cloud
   link drops without an error, so this is the only signal that the data is stale.
 - **Services**: power is `climate.set_hvac_mode` (`heat` / `off`); the target is
   `climate.set_temperature` (5 to 30, 0.5 steps; the entity has no

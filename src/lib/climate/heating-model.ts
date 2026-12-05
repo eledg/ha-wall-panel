@@ -1,10 +1,19 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
 
+import { formatTemp, formatTime } from '@/lib/format.ts';
 import { isUsable, num, parseNumber } from '@/services/ha/entity.ts';
 import type { Sample } from '@/services/ha/history.ts';
 
 /** Where the target comes from, and whether heating is on (see docs/entities.md#heating). */
 export type HeatingState = 'schedule' | 'manual' | 'off' | 'paused';
+
+/** Each state as the tile and the room list name it. */
+export const HEATING_STATE_LABEL: Record<HeatingState, string> = {
+  schedule: 'Schedule',
+  manual: 'Manual',
+  off: 'Off',
+  paused: 'Paused',
+};
 
 /** Limits used when the entity doesn't report its own. */
 const DEFAULT_MIN = 5;
@@ -84,7 +93,7 @@ export type HeatingView = {
    */
   demandLevel: DemandLevel;
   target: number | undefined;
-  /** The living room reading from the Tado sensor. */
+  /** The room's temperature, from its thermostat. */
   current: number | undefined;
   min: number;
   max: number;
@@ -143,8 +152,64 @@ export const canResume = (view: Pick<HeatingView, 'usable' | 'state'>) =>
 export const canBoost = (view: Pick<HeatingView, 'usable' | 'on'>) =>
   view.usable && view.on;
 
-/** The line under the sheet's title. `pendingPower` is a power change not yet confirmed. */
+/** When a room's schedule next changes its target, and to what. */
+export type NextChange = { at: Date; target: number };
+
+/**
+ * The room's next schedule change, from Tado Hijack's timestamp and
+ * temperature sensors; `undefined` unless both read.
+ */
+export const readNextChange = (
+  at: HassEntity | undefined,
+  target: HassEntity | undefined,
+): NextChange | undefined => {
+  if (!isUsable(at) || !isUsable(target)) return undefined;
+  const when = Date.parse(at!.state);
+  const temperature = parseNumber(target!.state);
+  if (Number.isNaN(when) || temperature === undefined) return undefined;
+  return { at: new Date(when), target: temperature };
+};
+
+/** `Schedule: 5.0° at 22:00`. */
+export const nextChangeText = ({ at, target }: NextChange) =>
+  `Schedule: ${formatTemp(target)}° at ${formatTime(at)}`;
+
+/** Tado boosts every room at once, so with several rooms the button says so. */
+export const boostLabel = (rooms: number) =>
+  rooms > 1 ? 'Boost all rooms' : 'Boost';
+
+/** The status line of the room list. */
+export const roomsStatus = (
+  rooms: number,
+  house: Pick<HeatingView, 'demand'> & { reachable: boolean },
+  stale: boolean,
+) => {
+  if (!house.reachable) return 'Heating unavailable';
+  if (stale) return 'Last known readings · stale';
+  return `${rooms} rooms · boiler ${house.demand ? 'heating' : 'idle'}`;
+};
+
+/**
+ * The line under the sheet's title. `pendingPower` is a power change not yet
+ * confirmed. While the room is heating, `next` adds its next schedule change.
+ */
 export const heatingStatus = (
+  view: Pick<HeatingView, 'usable' | 'state'>,
+  stale: boolean,
+  pendingPower?: boolean,
+  next?: NextChange,
+) => {
+  const status = baseStatus(view, stale, pendingPower);
+  const heating = status === STATUS.schedule || status === STATUS.manual;
+  return heating && next ? `${status} · ${nextChangeText(next)}` : status;
+};
+
+const STATUS = {
+  schedule: 'Following schedule',
+  manual: 'Manual target',
+} as const;
+
+const baseStatus = (
   view: Pick<HeatingView, 'usable' | 'state'>,
   stale: boolean,
   pendingPower?: boolean,
@@ -168,9 +233,9 @@ export const heatingStatus = (
     case 'paused':
       return 'Heating paused. It will resume automatically.';
     case 'schedule':
-      return 'Following schedule';
+      return STATUS.schedule;
     case 'manual':
-      return 'Manual target';
+      return STATUS.manual;
     case 'off':
       return 'Heating off';
   }

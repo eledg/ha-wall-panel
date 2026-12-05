@@ -10,7 +10,8 @@ import { createHaStore } from './store.ts';
 // The config comes first: the mock reads entity IDs from it when it loads.
 if (__HA_MOCK__) {
   // eslint-disable-next-line import-x/no-restricted-paths -- the gated seam to dev/
-  applyConfig((await import('@/dev/mock/config.ts')).mockConfig);
+  const { mockConfigFor } = await import('@/dev/mock/config.ts');
+  applyConfig(mockConfigFor(location.search));
 } else {
   await loadConfig();
 }

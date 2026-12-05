@@ -14,15 +14,47 @@ const ROOM_TEMPERATURE = 19.9;
 /** The Tado climate entity's attributes, in the shape the real one reports. */
 export const heatingAttributes = (
   target: number | undefined = SCHEDULED_TARGET,
+  current: number = ROOM_TEMPERATURE,
 ): Record<string, unknown> => ({
-  friendly_name: 'Wireless Temperature Sensor X',
+  friendly_name: 'Smart Radiator Thermostat X',
   hvac_modes: ['off', 'heat'],
   min_temp: 5,
   max_temp: 30,
-  current_temperature: ROOM_TEMPERATURE,
+  current_temperature: current,
   temperature: target,
   supported_features: 385,
 });
+
+/** A room's starting readings in the mock. */
+export type MockRoom = {
+  state: MockHeatingState;
+  target: number;
+  current: number;
+  humidity: number;
+  /** Heating power, percent. */
+  power: number;
+};
+
+/**
+ * The mock's rooms, in the config's order: the first as the single-room
+ * heating has always started, the rest as the design shows them.
+ */
+export const MOCK_ROOMS: MockRoom[] = [
+  { state: 'schedule', target: 20, current: 19.9, humidity: 53, power: 100 },
+  { state: 'schedule', target: 20, current: 20.5, humidity: 54, power: 0 },
+  { state: 'schedule', target: 20, current: 19.9, humidity: 57, power: 5 },
+  { state: 'schedule', target: 20, current: 20.0, humidity: 59, power: 13 },
+  { state: 'manual', target: 25, current: 24.2, humidity: 46, power: 33 },
+];
+
+/** The schedule's next change in the mock: to 5° at the next 22:00. */
+export const NEXT_TARGET = 5;
+export const nextChangeAt = (now: number) => {
+  const at = new Date(now);
+  at.setHours(22, 0, 0, 0);
+  if (at.getTime() <= now) at.setDate(at.getDate() + 1);
+  return at.toISOString();
+};
 
 /** Power (climate state) and control (schedule switch) for each display state. */
 export const heatingFixture = (state: MockHeatingState) => {

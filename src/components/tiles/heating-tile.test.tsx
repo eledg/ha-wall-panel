@@ -150,6 +150,6 @@ describe('HeatingTile', () => {
     await act(() => tile()?.click());
 
     expect(document.querySelector('dialog')).not.toBeNull();
-    expect(document.body.textContent).toContain('Central heating');
+    expect(document.querySelector('h2')?.textContent).toBe('Office');
   });
 });
