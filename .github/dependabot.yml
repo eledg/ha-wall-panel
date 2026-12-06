@@ -25,6 +25,14 @@ updates:
         update-types:
           - minor
           - patch
+      # Security fixes open as soon as an alert appears, not monthly. Those
+      # raised together arrive as one PR, so they release once and don't race
+      # each other to merge. A fix that needs a major joins the group, and
+      # auto-merge then leaves the whole PR for review.
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - '*'
 
   - package-ecosystem: github-actions
     directory: /
