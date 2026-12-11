@@ -18,6 +18,19 @@ export const heatingTileOf = () => {
   return tile;
 };
 
+/** The mock's AC tile, which its panel acts on. */
+export const acTileOf = () => {
+  const tile = firstTile('ac');
+  if (!tile) throw new Error('The mock needs an AC tile in its config');
+  return tile;
+};
+
+/** An AC room's entities, the first by default. */
+export const acEntitiesOf = (room = 0) => {
+  const { rooms } = acTileOf();
+  return (rooms[room] ?? rooms[0]).entities;
+};
+
 /** A heating room's entities (the first by default) with the house's. */
 export const heatingEntitiesOf = (room = 0) => {
   const tile = heatingTileOf();

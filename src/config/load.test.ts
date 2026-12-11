@@ -304,27 +304,79 @@ describe('parseConfig', () => {
     ]);
   });
 
-  it('names the room of an AC tile, "Room" by default', () => {
-    const ac = {
-      col: 1,
-      row: 1,
-      type: 'ac',
-      climate: 'climate.x',
-      powerful: 'switch.p',
-      economy: 'switch.e',
-      quietFan: 'switch.q',
-    };
+  it('reads the rooms of an AC tile, each with its own unit', () => {
     const { config, issues } = parseConfig({
       tiles: [
-        { ...ac, roomLabel: ' Office ' },
-        { ...ac, col: 2 },
+        {
+          type: 'ac',
+          col: 1,
+          row: 1,
+          rooms: [
+            {
+              label: ' Office ',
+              climate: 'climate.office',
+              powerful: 'switch.p',
+              economy: 'switch.e',
+              quietFan: 'switch.q',
+              temperature: 'sensor.office',
+            },
+            { label: 'Bedroom', climate: 'climate.bedroom' },
+          ],
+        },
       ],
     });
 
     expect(issues).toEqual([]);
-    expect(
-      config.tiles.map((t) => ('roomLabel' in t ? t.roomLabel : undefined)),
-    ).toEqual(['Office', 'Room']);
+    const tile = config.tiles[0] as TileConfig<'ac'>;
+    expect(tile.entities).toEqual({});
+    expect(tile.rooms).toEqual([
+      {
+        label: 'Office',
+        entities: {
+          climate: 'climate.office',
+          powerful: 'switch.p',
+          economy: 'switch.e',
+          quietFan: 'switch.q',
+          temperature: 'sensor.office',
+        },
+      },
+      { label: 'Bedroom', entities: { climate: 'climate.bedroom' } },
+    ]);
+  });
+
+  it('reports bad AC rooms, and the old flat AC settings', () => {
+    const { config, issues } = parseConfig({
+      tiles: [
+        {
+          type: 'ac',
+          col: 1,
+          row: 1,
+          roomLabel: 'Office',
+          climate: 'climate.x',
+          rooms: [{ label: 'A', climate: 'climate.a', room: 'sensor.r' }, {}],
+        },
+        { type: 'ac', col: 2, row: 1 },
+      ],
+    });
+
+    expect(issues).toEqual([
+      { key: 'tiles[0].roomLabel', message: 'is not a setting of a ac tile' },
+      { key: 'tiles[0].climate', message: 'is not a setting of a ac tile' },
+      {
+        key: 'tiles[0].rooms[0].room',
+        message: 'is not a setting of an AC room',
+      },
+      { key: 'tiles[0].rooms[1].label', message: 'is missing' },
+      { key: 'tiles[1].rooms', message: 'must be a list of at least one room' },
+    ]);
+    expect(validateConfig(config)).toContainEqual({
+      key: 'tiles[0].rooms[1].climate',
+      message: 'entity ID is missing',
+    });
+    expect(validateConfig(config)).toContainEqual({
+      key: 'tiles[1].rooms[0].climate',
+      message: 'entity ID is missing',
+    });
   });
 
   const heatingTile = {
@@ -480,32 +532,6 @@ describe('parseConfig', () => {
       key: 'tiles[0].rooms[1].schedule',
       message: 'entity ID is missing',
     });
-  });
-
-  it('rejects a roomLabel that is empty or on another type of tile', () => {
-    const { issues } = parseConfig({
-      tiles: [
-        { ...toggleTile, roomLabel: 'Study' },
-        {
-          type: 'ac',
-          col: 2,
-          row: 1,
-          roomLabel: '',
-          climate: 'climate.x',
-          powerful: 'switch.p',
-          economy: 'switch.e',
-          quietFan: 'switch.q',
-        },
-      ],
-    });
-
-    expect(issues).toEqual([
-      {
-        key: 'tiles[0].roomLabel',
-        message: 'is not a setting of a toggle tile',
-      },
-      { key: 'tiles[1].roomLabel', message: 'must be a non-empty string' },
-    ]);
   });
 
   it('sets how long the doorbell overlay stays up, 45 seconds by default', () => {

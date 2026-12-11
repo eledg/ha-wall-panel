@@ -1,4 +1,4 @@
-import { entitiesOf } from '@/dev/mock/entities.ts';
+import { acEntitiesOf } from '@/dev/mock/entities.ts';
 import { Chip, Group, useMockChanges } from '@/dev/mock/ui.tsx';
 
 import type { MockPanel } from './types.ts';
@@ -10,13 +10,15 @@ export const acPanel: MockPanel = {
   title: 'AC',
   Panel: ({ mock }) => {
     useMockChanges(mock);
-    const entities = entitiesOf('ac');
+    const entities = acEntitiesOf();
     const ac = entities.climate;
-    const switches = [
-      ['Powerful', entities.powerful],
-      ['Economy', entities.economy],
-      ['Quiet', entities.quietFan],
-    ] as const;
+    const switches = (
+      [
+        ['Powerful', entities.powerful],
+        ['Economy', entities.economy],
+        ['Quiet', entities.quietFan],
+      ] as const
+    ).flatMap(([label, id]) => (id === undefined ? [] : [{ label, id }]));
     const state = mock.getState(ac);
     const attrs = state?.attributes ?? {};
     return (
@@ -55,7 +57,7 @@ export const acPanel: MockPanel = {
           ))}
         </Group>
         <Group label="HA sets a switch">
-          {switches.map(([label, id]) => (
+          {switches.map(({ label, id }) => (
             <Chip
               key={id}
               active={mock.getState(id)?.state === 'on'}
@@ -72,9 +74,11 @@ export const acPanel: MockPanel = {
         </Group>
         <Group label="Entities">
           <Chip onClick={() => mock.setUnavailable(ac)}>AC unavailable</Chip>
-          <Chip onClick={() => mock.setUnavailable(switches[0][1])}>
-            Powerful unavailable
-          </Chip>
+          {switches.slice(0, 1).map(({ label, id }) => (
+            <Chip key={id} onClick={() => mock.setUnavailable(id)}>
+              {`${label} unavailable`}
+            </Chip>
+          ))}
           <Chip onClick={() => mock.setAcOdd(!mock.isAcOdd())}>
             {mock.isAcOdd() ? 'Odd data (tap to fix)' : 'Odd data'}
           </Chip>

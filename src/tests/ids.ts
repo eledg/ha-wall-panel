@@ -12,7 +12,7 @@ export const tileOf = <T extends TileType>(type: T) => {
 const toggle = tileOf('toggle').entities;
 const weather = tileOf('weather').entities;
 const [family, birthdays, f1] = tileOf('calendar').calendars;
-const ac = tileOf('ac').entities;
+const ac = tileOf('ac').rooms[0].entities;
 const room = tileOf('temperature').entities;
 const heating = heatingEntities(tileOf('heating'));
 const door = tileOf('door').entities;
@@ -27,9 +27,9 @@ export const IDS = {
   calendarBirthdays: birthdays!.entity,
   calendarF1: f1!.entity,
   acClimate: ac.climate,
-  acPowerful: ac.powerful,
-  acEconomy: ac.economy,
-  acQuietFan: ac.quietFan,
+  acPowerful: ac.powerful!,
+  acEconomy: ac.economy!,
+  acQuietFan: ac.quietFan!,
   roomTemperature: room.temperature,
   roomHumidity: room.humidity,
   roomBattery: room.battery!,

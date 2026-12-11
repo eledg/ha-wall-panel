@@ -14,8 +14,9 @@ import { DeviceTile, Temperature } from './base/device-tile.tsx';
 import { tileState } from './base/tile.tsx';
 
 /**
- * The air conditioning: the target temperature and mode when on, "Off" when not.
- * Tapping opens the `AcSheet` with every control.
+ * The air conditioning of the room the panel is in (the tile's first room): the
+ * target temperature and mode when on, "Off" when not. Tapping opens the
+ * `AcSheet` with every control.
  */
 export const AcTile = ({
   tile,
@@ -24,7 +25,10 @@ export const AcTile = ({
   tile: TileConfig<'ac'>;
   store?: HaStore;
 }) => {
-  const entity = useSnapshot(store, (s) => s.entities[tile.entities.climate]);
+  const entity = useSnapshot(
+    store,
+    (s) => s.entities[tile.rooms[0].entities.climate],
+  );
   const [open, setOpen] = useState(false);
   const view = readAc(entity);
   const state = tileState([entity], view.usable);

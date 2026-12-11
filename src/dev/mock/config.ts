@@ -142,18 +142,23 @@ export const mockConfig: RuntimeConfig = {
       id: 'ac',
       type: 'ac',
       label: 'AC',
-      roomLabel: 'Room',
       col: 5,
       row: 3,
       w: 1,
       h: 1,
-      entities: {
-        climate: 'climate.ac',
-        powerful: 'switch.ac_powerful',
-        economy: 'switch.ac_economy',
-        quietFan: 'switch.ac_quiet_fan',
-        room: 'sensor.room_temperature',
-      },
+      entities: {},
+      rooms: [
+        {
+          label: 'Office',
+          entities: {
+            climate: 'climate.ac',
+            powerful: 'switch.ac_powerful',
+            economy: 'switch.ac_economy',
+            quietFan: 'switch.ac_quiet_fan',
+            temperature: 'sensor.room_temperature',
+          },
+        },
+      ],
     },
     {
       id: 'door',

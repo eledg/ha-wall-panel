@@ -7,15 +7,16 @@ import {
   DEFAULT_WEATHER_DETAILS,
   DEFAULT_WEATHER_METRIC,
   EXTRA_KEYS,
-  HEATING_ROOM_ROLES,
+  isRoomTileType,
   LIVE_VIEWS,
+  ROOM_ROLES,
   TILE_ROLES,
   TILE_TYPES,
   WEATHER_DETAILS_LIMITS,
   WEATHER_METRICS,
   WEATHER_STATS,
 } from '../src/config/config.ts';
-import type { TileType } from '../src/config/config.ts';
+import type { RoomTileType, TileType } from '../src/config/config.ts';
 import {
   DOORBELL_RECENT_LIMITS,
   DOORBELL_RECENT_MIN,
@@ -80,26 +81,38 @@ const calendar: Json = {
   },
 };
 
-/** One room of a heating tile: its name and entities. */
-const room: Json = {
-  type: 'object',
-  additionalProperties: false,
-  required: [
-    'label',
-    ...Object.entries(HEATING_ROOM_ROLES as Record<string, { optional?: true }>)
-      .filter(([, spec]) => !spec.optional)
-      .map(([role]) => role),
-  ],
-  properties: {
-    label: text("The room's name."),
-    ...Object.fromEntries(
-      Object.entries(HEATING_ROOM_ROLES).map(([role, spec]) => [
-        role,
-        text(`A ${spec.domain}.* entity ID.`),
-      ]),
-    ),
-  },
+/** One room of a heating or AC tile: its name and entities. */
+const room = (type: RoomTileType): Json => {
+  const specs = Object.entries(
+    ROOM_ROLES[type] as Record<string, { domain: string; optional?: true }>,
+  );
+  return {
+    type: 'object',
+    additionalProperties: false,
+    required: [
+      'label',
+      ...specs.filter(([, spec]) => !spec.optional).map(([role]) => role),
+    ],
+    properties: {
+      label: text("The room's name."),
+      ...Object.fromEntries(
+        specs.map(([role, spec]) => [
+          role,
+          text(`A ${spec.domain}.* entity ID.`),
+        ]),
+      ),
+    },
+  };
 };
+
+/** A heating or AC tile's `rooms`. */
+const rooms = (type: RoomTileType): Json => ({
+  type: 'array',
+  minItems: 1,
+  items: room(type),
+  description:
+    'The rooms, each with its own entities. The first is the room the panel is in.',
+});
 
 const count = (
   key: keyof typeof WEATHER_DETAILS_LIMITS,
@@ -168,14 +181,6 @@ const extras: Json = {
     description:
       "How the doorbell overlay shows the camera: WebRTC through HA's go2rtc (falling back to MJPEG, then snapshots), HA's MJPEG stream, or snapshots only.",
   },
-  roomLabel: text('The room named in the "<room> now" caption.'),
-  rooms: {
-    type: 'array',
-    minItems: 1,
-    items: room,
-    description:
-      'The rooms, each with its own entities. The first is the room the panel is in.',
-  },
 };
 
 const common: Json = {
@@ -211,7 +216,12 @@ const tile = (type: TileType): Json => {
           text(`A ${spec.domain}.* entity ID.`),
         ]),
       ),
-      ...Object.fromEntries(own.map((key) => [key, extras[key]])),
+      ...Object.fromEntries(
+        own.map((key) => [
+          key,
+          key === 'rooms' && isRoomTileType(type) ? rooms(type) : extras[key],
+        ]),
+      ),
     },
   };
 };

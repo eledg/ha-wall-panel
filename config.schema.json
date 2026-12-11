@@ -529,10 +529,7 @@
               "type",
               "col",
               "row",
-              "climate",
-              "powerful",
-              "economy",
-              "quietFan"
+              "rooms"
             ],
             "properties": {
               "type": {
@@ -568,35 +565,50 @@
                 "minimum": 1,
                 "description": "Rows spanned. Default 1."
               },
-              "climate": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A climate.* entity ID."
-              },
-              "powerful": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A switch.* entity ID."
-              },
-              "economy": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A switch.* entity ID."
-              },
-              "quietFan": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A switch.* entity ID."
-              },
-              "room": {
-                "type": "string",
-                "minLength": 1,
-                "description": "A sensor.* entity ID."
-              },
-              "roomLabel": {
-                "type": "string",
-                "minLength": 1,
-                "description": "The room named in the \"<room> now\" caption."
+              "rooms": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "label",
+                    "climate"
+                  ],
+                  "properties": {
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "The room's name."
+                    },
+                    "climate": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A climate.* entity ID."
+                    },
+                    "powerful": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A switch.* entity ID."
+                    },
+                    "economy": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A switch.* entity ID."
+                    },
+                    "quietFan": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A switch.* entity ID."
+                    },
+                    "temperature": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "A sensor.* entity ID."
+                    }
+                  }
+                },
+                "description": "The rooms, each with its own entities. The first is the room the panel is in."
               }
             }
           },

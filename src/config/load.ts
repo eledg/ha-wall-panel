@@ -5,13 +5,13 @@ import {
   DEFAULT_LABEL,
   DEFAULT_LIVE_VIEW,
   DEFAULT_NIGHT,
-  DEFAULT_ROOM_LABEL,
   DEFAULT_WEATHER_DETAILS,
   DEFAULT_WEATHER_METRIC,
   EXTRA_KEYS,
-  HEATING_ROOM_ROLES,
+  isRoomTileType,
   LIVE_VIEWS,
   markConfigUnavailable,
+  ROOM_ROLES,
   TILE_ROLES,
   TILE_TYPES,
   WEATHER_DETAILS_LIMITS,
@@ -21,8 +21,9 @@ import {
 import type {
   CalendarSource,
   ConfigIssue,
-  HeatingRoomConfig,
   NightConfig,
+  RoomConfig,
+  RoomTileType,
   RuntimeConfig,
   TileConfig,
   TileType,
@@ -272,11 +273,8 @@ const parseExtras = (
     };
   if (type === 'calendar')
     return { calendars: parseCalendars(raw.calendars, at, problem) };
-  if (type === 'heating') return { rooms: parseRooms(raw.rooms, at, problem) };
-  if (type === 'ac')
-    return {
-      roomLabel: nonEmpty(raw, 'roomLabel', at, DEFAULT_ROOM_LABEL, problem),
-    };
+  if (isRoomTileType(type))
+    return { rooms: parseRooms(type, raw.rooms, at, problem) };
   if (type === 'door')
     return {
       timeoutSeconds: integerIn(
@@ -502,53 +500,61 @@ const parseCalendars = (
   });
 };
 
-const ROOM_KEYS = new Set(['label', ...Object.keys(HEATING_ROOM_ROLES)]);
+/** How a room of each type is named in a problem. */
+const ROOM_NAME: Record<RoomTileType, string> = {
+  heating: 'a heating room',
+  ac: 'an AC room',
+};
 
-/** One room of a heating tile: a `label` and its own entities. */
-const parseRoom = (
+/** One room of a heating or AC tile: a `label` and its own entities. */
+const parseRoom = <T extends RoomTileType>(
+  type: T,
   item: Record<string, unknown>,
   path: string,
   n: number,
   problem: Problem,
-): HeatingRoomConfig => {
+): RoomConfig<T> => {
+  const specs = ROOM_ROLES[type] as Record<string, { optional?: true }>;
   for (const key of Object.keys(item)) {
-    if (!ROOM_KEYS.has(key))
-      problem(`${path}.${key}`, 'is not a setting of a heating room');
+    if (key !== 'label' && !(key in specs))
+      problem(`${path}.${key}`, `is not a setting of ${ROOM_NAME[type]}`);
   }
   if (item.label === undefined) problem(`${path}.label`, 'is missing');
   return {
     label: nonEmpty(item, 'label', path, `Room ${n + 1}`, problem),
     entities: parseRoles(
       item,
-      HEATING_ROOM_ROLES as Record<string, { optional?: true }>,
+      specs,
       path,
       problem,
-    ) as HeatingRoomConfig['entities'],
+    ) as RoomConfig<T>['entities'],
   };
 };
 
 /**
- * A heating tile's rooms, the first being the room the panel is in. There is
- * always at least one: when none is usable, an empty one stands in so
+ * A heating or AC tile's rooms, the first being the room the panel is in.
+ * There is always at least one: when none is usable, an empty one stands in so
  * `validateConfig` reports its missing entities.
  */
-const parseRooms = (
+const parseRooms = <T extends RoomTileType>(
+  type: T,
   raw: unknown,
   at: string,
   problem: Problem,
-): TileConfig<'heating'>['rooms'] => {
+): [RoomConfig<T>, ...RoomConfig<T>[]] => {
   const path = `${at}.rooms`;
   if (!Array.isArray(raw) || raw.length === 0)
     problem(path, 'must be a list of at least one room');
   const rooms = (Array.isArray(raw) ? raw : []).flatMap(
-    (item: unknown, n): HeatingRoomConfig[] => {
-      if (isRecord(item)) return [parseRoom(item, `${path}[${n}]`, n, problem)];
+    (item: unknown, n): RoomConfig<T>[] => {
+      if (isRecord(item))
+        return [parseRoom(type, item, `${path}[${n}]`, n, problem)];
       problem(`${path}[${n}]`, 'must be an object with a "label" and entities');
       return [];
     },
   );
   const [
-    first = parseRoom({ label: 'Room' }, `${path}[0]`, 0, () => {}),
+    first = parseRoom(type, { label: 'Room' }, `${path}[0]`, 0, () => {}),
     ...rest
   ] = rooms;
   return [first, ...rest];

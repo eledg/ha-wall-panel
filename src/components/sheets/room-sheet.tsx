@@ -61,7 +61,7 @@ export const RoomSheet = ({
 }) => {
   const { temperature: temperatureId, humidity: humidityId } = tile.entities;
   const heatingIds = heatingTile && heatingEntities(heatingTile);
-  const acId = acTile?.entities.climate;
+  const acId = acTile?.rooms[0].entities.climate;
   const [temperatureEntity, humidityEntity, ...rest] = useSnapshot(
     store,
     (s) =>

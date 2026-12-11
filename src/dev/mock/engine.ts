@@ -236,7 +236,7 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
     'calendar.f1': 'calendarF1',
   };
   for (const id of calendarIds) entities.set(id, make(id, 'off'));
-  const ac = mockTile('ac').entities.climate;
+  const ac = mockTile('ac').rooms[0].entities.climate;
   entities.set(ac, make(ac, 'off', acAttributes()));
   const room = mockTile('temperature').entities;
   const roomTemp = room.temperature;
