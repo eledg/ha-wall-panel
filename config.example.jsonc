@@ -155,18 +155,27 @@
       ]
     },
 
-    // Air conditioning, with a sheet of controls.
+    // Air conditioning, with a sheet of controls. The first room is the one the
+    // panel is in; list more for a house with several units.
     {
       "type": "ac",
       "label": "AC",
-      "roomLabel": "Living room", // optional: names the room in "Living room now" (default "Room")
       "col": 5,
       "row": 3,
-      "climate": "climate.living_room_ac", // climate.*
-      "powerful": "switch.living_room_ac_powerful", // switch.*
-      "economy": "switch.living_room_ac_economy_mode", // switch.*
-      "quietFan": "switch.living_room_ac_quiet_fan", // switch.*
-      "room": "sensor.living_room_temperature" // sensor.*, optional: shown beside the target
+      "rooms": [
+        {
+          "label": "Living room",
+          "climate": "climate.living_room_ac", // climate.*
+          "powerful": "switch.living_room_ac_powerful", // switch.*, optional
+          "economy": "switch.living_room_ac_economy_mode", // switch.*, optional
+          "quietFan": "switch.living_room_ac_quiet_fan", // switch.*, optional
+          "temperature": "sensor.living_room_temperature" // sensor.*, optional: the room's temperature (default: the unit's own reading)
+        },
+        {
+          "label": "Bedroom",
+          "climate": "climate.bedroom_ac"
+        }
+      ]
     },
 
     // A doorbell. A ring brings up its camera whatever the display is showing;

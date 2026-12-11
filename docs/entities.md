@@ -13,11 +13,12 @@ domain shown. A tile type may appear any number of times.
 |               | `sun`           | `sun`           | `next_rising`, `next_setting`                                                                                                           | Optional. Sunrise and sunset on the weather screen.                             |
 |               | `alerts`        | `sensor`        | `warnings`                                                                                                                              | Optional. Official weather warnings. See [Weather warnings](#weather-warnings). |
 | `calendar`    | `calendars`     | `calendar`      | `state`; events via REST                                                                                                                | A list of calendars, each with `entity`. See [Calendars](#calendars).           |
-| `ac`          | `climate`       | `climate`       | `state`, `hvac_modes`, `temperature`, `current_temperature`, `min_temp`, `max_temp`, `target_temp_step`, `fan_mode(s)`, `swing_mode(s)` | The air conditioner. See [Air conditioning](#air-conditioning).                 |
-|               | `powerful`      | `switch`        | `state`                                                                                                                                 | AC Powerful boost.                                                              |
-|               | `economy`       | `switch`        | `state`                                                                                                                                 | AC economy mode.                                                                |
-|               | `quietFan`      | `switch`        | `state`                                                                                                                                 | AC quiet fan.                                                                   |
-|               | `room`          | `sensor`        | `state`                                                                                                                                 | Optional. The room temperature shown beside the target in the AC sheet.         |
+| `ac`          | `rooms`         |                 |                                                                                                                                         | At least one; the first is the panel's room. Each has the roles below.          |
+| (each room)   | `climate`       | `climate`       | `state`, `hvac_modes`, `temperature`, `current_temperature`, `min_temp`, `max_temp`, `target_temp_step`, `fan_mode(s)`, `swing_mode(s)` | The room's unit. See [Air conditioning](#air-conditioning).                     |
+|               | `powerful`      | `switch`        | `state`                                                                                                                                 | Optional. Powerful boost.                                                       |
+|               | `economy`       | `switch`        | `state`                                                                                                                                 | Optional. Economy mode.                                                         |
+|               | `quietFan`      | `switch`        | `state`                                                                                                                                 | Optional. Quiet fan.                                                            |
+|               | `temperature`   | `sensor`        | `state`                                                                                                                                 | Optional. The room's temperature; without it, `current_temperature`.            |
 | `temperature` | `temperature`   | `sensor`        | `state`                                                                                                                                 | Room temperature + sheet. See [Room temperature](#room-temperature).            |
 |               | `humidity`      | `sensor`        | `state`                                                                                                                                 | Room humidity.                                                                  |
 |               | `battery`       | `sensor`        | `state`                                                                                                                                 | Optional. Room sensor battery; diagnostics only.                                |
@@ -219,8 +220,9 @@ Developer tools → States. Then point the tile at it:
 
 ## Air conditioning
 
-One unit is shown per `ac` tile, from its `climate` entity. The tile (`components/tiles/ac-tile.tsx`) opens a control
-sheet (`ac-sheet.tsx`).
+An `ac` tile lists its `rooms`, one unit each, from the room's `climate` entity.
+The first room is the one the panel is in: the tile (`components/tiles/ac-tile.tsx`)
+shows it and opens its control sheet (`ac-sheet.tsx`).
 
 - **State** is the HVAC mode: `off`, `cool`, `heat`, `fan_only`, `dry` or `auto`.
   The sheet's power button uses `climate.turn_on` / `climate.turn_off`; the mode
@@ -238,7 +240,11 @@ sheet (`ac-sheet.tsx`).
 - **Swing** is one setting with two kinds of value: `Vertical Swing` sweeps the
   flap, the other four hold it at a fixed height. The picker labels the first
   `Swing`.
-- **Switches** Powerful, Economy and Quiet are separate `switch` entities. HA
+- **Current temperature** beside the target is the room's `temperature` sensor,
+  or the unit's own `current_temperature` without one. The unit measures at its
+  head, so a sensor in the room is usually closer to what it feels like.
+- **Switches** Powerful, Economy and Quiet are separate `switch` entities, each
+  optional: a room without one has no button for it. HA
   also has `..._power` (duplicates the climate on/off), `..._energy_saving_fan`,
   `..._indoor_led` and outdoor / indoor temperature sensors; the dashboard
   ignores them (the indoor sensor repeats `current_temperature`).

@@ -4,6 +4,7 @@ import { act } from 'preact/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HaConnection } from '@/components/layout/ha-connection.tsx';
+import type { AcRoomConfig } from '@/config/config.ts';
 import { createMockHa } from '@/dev/mock/engine.ts';
 import { acAttributes } from '@/dev/mock/scenarios/ac.ts';
 import { SETTLE_MS, TARGET_DEBOUNCE_MS } from '@/hooks/use-climate-commands.ts';
@@ -20,8 +21,16 @@ const setup = async ({
   on = true,
   onClose = vi.fn(),
   idleMs = 30_000,
-  roomLabel = tileOf('ac').roomLabel,
+  room = {},
+}: {
+  on?: boolean;
+  onClose?: () => void;
+  idleMs?: number;
+  /** Changes to the first room. */
+  room?: Partial<AcRoomConfig>;
 } = {}) => {
+  const tile = tileOf('ac');
+  const [first, ...others] = tile.rooms;
   const mock = createMockHa();
   const store = createHaStore(mock.deps);
   const spy = vi.spyOn(store, 'callService');
@@ -31,7 +40,11 @@ const setup = async ({
     render(
       <HaConnection store={store}>
         <AcSheet
-          tile={{ ...tileOf('ac'), label: 'Office AC', roomLabel }}
+          tile={{
+            ...tile,
+            label: 'Office AC',
+            rooms: [{ ...first, ...room }, ...others],
+          }}
           store={store}
           onClose={onClose}
           idleMs={idleMs}
@@ -71,17 +84,36 @@ describe('AcSheet', () => {
   });
 
   it('names the room in the current-temperature caption', async () => {
-    await setup({ roomLabel: 'Study' });
+    await setup({ room: { label: 'Study' } });
 
     expect(document.body.textContent).toContain('Study now');
-    expect(document.body.textContent).not.toContain('Room now');
+  });
+
+  it("shows the unit's own reading without a temperature sensor", async () => {
+    const { entities } = tileOf('ac').rooms[0];
+    const { mock } = await setup({
+      room: { entities: { ...entities, temperature: undefined } },
+    });
+    await act(() => mock.controls.setState(OFFICE, '22.2', {}));
+
+    expect(document.body.textContent).toContain('24.0°');
+    expect(document.body.textContent).not.toContain('22.2°');
+  });
+
+  it('leaves out the switches a room does not have', async () => {
+    await setup({ room: { entities: { climate: AC, economy: 'switch.eco' } } });
+    const text = document.body.textContent;
+
+    expect(text).toContain('Economy');
+    expect(text).not.toContain('Powerful');
+    expect(text).not.toContain('Quiet');
   });
 
   it('shows the office sensor as the current temperature', async () => {
     const { mock } = await setup();
     await act(() => mock.controls.setState(OFFICE, '22.2', {}));
 
-    expect(document.body.textContent).toContain('Room now');
+    expect(document.body.textContent).toContain('Office now');
     expect(document.body.textContent).toContain('22.2°');
     expect(document.body.textContent).not.toContain('24.0° ');
   });

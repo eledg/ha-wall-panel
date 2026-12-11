@@ -171,9 +171,6 @@ door's camera.
 }
 ```
 
-An `ac` tile may also set `roomLabel`, the room named in the caption above its
-current temperature on the controls screen ("Living room now"). Default: "Room".
-
 A `heating` tile has the whole house's `demand`, `cloud` and `boost`, and a list of
 `rooms` (at least one). Each room has a `label` and its own `climate`, `schedule`,
 `resume` and optional `power`, `humidity`, `nextChange` and `nextTarget`. **The first
@@ -205,6 +202,31 @@ room is the one the panel is in.** A house with one heating zone lists one room.
       "schedule": "switch.living_room_schedule",
       "resume": "button.living_room_resume_schedule",
     },
+  ],
+}
+```
+
+An `ac` tile has a list of `rooms` (at least one), one unit each. Each room has a
+`label`, its `climate` and optional `powerful`, `economy`, `quietFan` and
+`temperature` (the room's temperature; without it, the unit's own reading). **The
+first room is the one the panel is in.** See
+[Air conditioning](entities.md#air-conditioning).
+
+```jsonc
+{
+  "type": "ac",
+  "col": 5,
+  "row": 3,
+  "rooms": [
+    {
+      "label": "Office",
+      "climate": "climate.office_ac",
+      "powerful": "switch.office_ac_powerful", // optional, and so are the next three
+      "economy": "switch.office_ac_economy_mode",
+      "quietFan": "switch.office_ac_quiet_fan",
+      "temperature": "sensor.office_temperature",
+    },
+    { "label": "Bedroom", "climate": "climate.bedroom_ac" },
   ],
 }
 ```

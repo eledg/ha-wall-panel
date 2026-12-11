@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { mockConfig } from '@/dev/mock/config.ts';
-import { tileOf } from '@/tests/ids.ts';
+import { PLACE, tileOf } from '@/tests/ids.ts';
 
 import {
   applyConfig,
@@ -89,6 +89,31 @@ describe('heating rooms', () => {
       'tiles[0].rooms[0].schedule',
       'tiles[0].rooms[0].resume',
       'tiles[0].rooms[0].humidity',
+    ]);
+  });
+
+  it("lists an AC tile's room entities, skipping unset optional ones", () => {
+    const paths = entityRefs(
+      withTiles({
+        id: 'ac',
+        type: 'ac',
+        label: 'AC',
+        ...PLACE,
+        entities: {},
+        rooms: [
+          { label: 'Office', entities: { climate: 'climate.office' } },
+          {
+            label: 'Bedroom',
+            entities: { climate: 'climate.bed', economy: 'switch.bed_eco' },
+          },
+        ],
+      }),
+    ).map(({ path }) => path);
+
+    expect(paths).toEqual([
+      'tiles[0].rooms[0].climate',
+      'tiles[0].rooms[1].climate',
+      'tiles[0].rooms[1].economy',
     ]);
   });
 

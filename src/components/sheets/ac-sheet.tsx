@@ -57,13 +57,15 @@ export const AcSheet = ({
   store?: HaStore;
   idleMs?: number;
 }) => {
-  const { entities } = tile;
+  const { entities } = tile.rooms[0];
   const entity = useSnapshot(store, (s) => s.entities[entities.climate]);
   const room = useSnapshot(store, (s) =>
-    entities.room ? s.entities[entities.room] : undefined,
+    entities.temperature ? s.entities[entities.temperature] : undefined,
   );
   const switchStates = useSnapshot(store, (s) =>
-    SWITCHES.map(({ key }) => s.entities[entities[key]]?.state ?? '').join(','),
+    SWITCHES.map(
+      ({ key }) => s.entities[entities[key] ?? '']?.state ?? '',
+    ).join(','),
   );
   const offline = useOffline();
   const view = readAc(entity);
@@ -73,7 +75,10 @@ export const AcSheet = ({
       switchStates.split(',')[i] || undefined,
     ]),
   ) as SwitchStates;
-  const roomTemp = Number.parseFloat(room?.state ?? '');
+  // The room's own sensor when it has one, else the unit's reading.
+  const sensorTemp = Number.parseFloat(room?.state ?? '');
+  const roomTemp = entities.temperature ? sensorTemp : (view.current ?? NaN);
+  const switchKeys = SWITCHES.filter(({ key }) => entities[key] !== undefined);
   const state = { view, switches };
   const [picker, setPicker] = useState<Picker>();
   const commands = useClimateCommands(state, { name: 'AC', onClose, idleMs });
@@ -131,10 +136,12 @@ export const AcSheet = ({
     }
   };
   const toggleSwitch = (key: SwitchKey) => {
+    const id = entities[key];
+    if (id === undefined) return;
     const next = switches[key] !== 'on';
     send(
       { key, done: (s) => s.switches[key] === (next ? 'on' : 'off') },
-      store.callService('switch', entities[key], 'toggle'),
+      store.callService('switch', id, 'toggle'),
     );
   };
   const poweringOn = pending?.power === true && !view.on;
@@ -217,7 +224,7 @@ export const AcSheet = ({
           onClick={togglePower}
         />
         <TargetStepper
-          currentLabel={`${tile.roomLabel} now`}
+          currentLabel={`${tile.rooms[0].label} now`}
           targetLabel="AC target"
           current={Number.isFinite(roomTemp) ? roomTemp : undefined}
           target={steps.shown}
@@ -270,20 +277,22 @@ export const AcSheet = ({
               />
             ))}
           </div>
-          <div class="grid grid-cols-1 gap-3 min-[600px]:grid-cols-3">
-            {SWITCHES.map(({ key, label }) => (
-              <SwitchButton
-                key={key}
-                label={label}
-                on={switches[key] === 'on'}
-                usable={switches[key] === 'on' || switches[key] === 'off'}
-                disabled={locked || busy}
-                pending={pending?.key === key}
-                flashing={flash === key}
-                onToggle={() => toggleSwitch(key)}
-              />
-            ))}
-          </div>
+          {switchKeys.length > 0 && (
+            <div class="grid grid-cols-1 gap-3 min-[600px]:grid-cols-3">
+              {switchKeys.map(({ key, label }) => (
+                <SwitchButton
+                  key={key}
+                  label={label}
+                  on={switches[key] === 'on'}
+                  usable={switches[key] === 'on' || switches[key] === 'off'}
+                  disabled={locked || busy}
+                  pending={pending?.key === key}
+                  flashing={flash === key}
+                  onToggle={() => toggleSwitch(key)}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
     </ClimateSheet>
