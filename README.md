@@ -23,7 +23,8 @@ modern WebView should work, but check [docs/display.md](docs/display.md) first.
 - Clock and date, and weather with an hourly forecast and a full weather screen (the week, wind, rain, sunrise and sunset)
 - Up to three calendars with event details
 - A light toggle, room temperature and humidity, with a full climate screen (the last six hours, and the heating and AC runs)
-- Air-conditioner controls (mode, target, fan, swing)
+- Air-conditioner controls (mode, target, fan, swing) for the panel's room, with
+  every other unit a tap away
 - Central heating for the panel's room, with every other room a tap away, and a
   demand history (built for [Tado](docs/entities.md#heating-system), using the
   Tado Hijack integration from HACS)

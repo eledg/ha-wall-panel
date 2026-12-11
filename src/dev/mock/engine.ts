@@ -16,6 +16,7 @@ import {
   acAttributes,
   acOddAttributes,
   applyClimateService,
+  MOCK_AC_ROOMS,
 } from '@/dev/mock/scenarios/ac.ts';
 import { calendarScenarios } from '@/dev/mock/scenarios/calendar.ts';
 import { acHistory, climateHistory } from '@/dev/mock/scenarios/climate.ts';
@@ -110,10 +111,10 @@ export type MockControls = {
   isCalendarFailing: () => boolean;
   /** Ids and labels only, as for weather. */
   calendarScenarios: { id: string; label: string }[];
-  /** Gives the AC holes in its data and an option with no label (or restores it). */
-  setAcOdd: (odd: boolean) => void;
-  /** Whether the AC is showing odd data. */
-  isAcOdd: () => boolean;
+  /** Gives an AC room's unit (the first by default) holes in its data and an option with no label (or restores it). */
+  setAcOdd: (odd: boolean, room?: number) => void;
+  /** Whether an AC room's unit (the first by default) is showing odd data. */
+  isAcOdd: (room?: number) => boolean;
   /** Puts a heating room (by index, the first by default) in one of its four display states (power × control). */
   setHeating: (state: MockHeatingState, room?: number) => void;
   /** A heating room's current display state. */
@@ -236,8 +237,21 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
     'calendar.f1': 'calendarF1',
   };
   for (const id of calendarIds) entities.set(id, make(id, 'off'));
-  const ac = mockTile('ac').rooms[0].entities.climate;
+  /** Each AC room's unit, in the config's order. */
+  const acUnits = mockTile('ac').rooms.map((r) => r.entities.climate);
+  const ac = acUnits[0]!;
   entities.set(ac, make(ac, 'off', acAttributes()));
+  acUnits.slice(1).forEach((id, i) => {
+    const seed = MOCK_AC_ROOMS[i + 1] ?? MOCK_AC_ROOMS[0]!;
+    entities.set(
+      id,
+      make(id, seed.state, {
+        ...acAttributes(),
+        temperature: seed.target,
+        current_temperature: seed.current,
+      }),
+    );
+  });
   const room = mockTile('temperature').entities;
   const roomTemp = room.temperature;
   entities.set(roomTemp, make(roomTemp, '22.2', { unit_of_measurement: '°C' }));
@@ -309,8 +323,9 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
   }
   let historyFails = false;
   // What `climate.turn_on` restores, as the real unit does.
-  let acLastMode = AC_DEFAULT_MODE;
-  let acOdd = false;
+  const acLastMode = new Map<string, string>();
+  /** The AC rooms (by index) showing odd data. */
+  const acOdd = new Set<number>();
   let forecastFails = false;
   let servicesFail = false;
   entities.set(UNRELATED_ID, make(UNRELATED_ID, 'off'));
@@ -498,10 +513,10 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
         entity.state,
         entity.attributes,
         service,
-        acLastMode,
+        acLastMode.get(id) ?? AC_DEFAULT_MODE,
         data,
       );
-      if (next.state !== 'off') acLastMode = next.state;
+      if (next.state !== 'off') acLastMode.set(id, next.state);
       setState(id, next.state, next.attributes);
       return Promise.resolve();
     } catch (err) {
@@ -610,15 +625,27 @@ export const createMockHa = (cfg: RuntimeConfig = getConfig()) => {
       watchers.forEach((watcher) => watcher());
     },
     isServicesFailing: () => servicesFail,
-    setAcOdd: (odd) => {
-      acOdd = odd;
+    setAcOdd: (odd, room = 0) => {
+      const id = acUnits[room];
+      if (id === undefined) return;
+      if (odd) acOdd.add(room);
+      else acOdd.delete(room);
+      const unit = entities.get(id);
       setState(
-        ac,
-        entities.get(ac)?.state ?? 'off',
-        odd ? acOddAttributes() : acAttributes(),
+        id,
+        unit?.state ?? 'off',
+        odd
+          ? acOddAttributes()
+          : {
+              ...acAttributes(),
+              temperature: unit?.attributes.temperature,
+              current_temperature:
+                MOCK_AC_ROOMS[room]?.current ??
+                acAttributes().current_temperature,
+            },
       );
     },
-    isAcOdd: () => acOdd,
+    isAcOdd: (room = 0) => acOdd.has(room),
     setHeating: (state, room = 0) => {
       const { power, schedule, target } = heatingFixture(state);
       setHeatingParts(

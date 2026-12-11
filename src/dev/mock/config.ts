@@ -158,6 +158,17 @@ export const mockConfig: RuntimeConfig = {
             temperature: 'sensor.room_temperature',
           },
         },
+        {
+          label: 'Living Room',
+          entities: {
+            climate: 'climate.living_room_ac',
+            powerful: 'switch.living_room_ac_powerful',
+          },
+        },
+        {
+          label: 'Master Bedroom',
+          entities: { climate: 'climate.master_bedroom_ac' },
+        },
       ],
     },
     {
@@ -185,14 +196,16 @@ export const mockConfig: RuntimeConfig = {
 };
 
 /**
- * The fixture as a house with a single heating zone: the heating tile keeps
- * only its first room. The mock serves it for `?rooms=one`.
+ * The fixture as a house with a single heating zone and AC unit: the heating
+ * and AC tiles keep only their first room. The mock serves it for `?rooms=one`.
  */
 export const singleRoomConfig: RuntimeConfig = {
   ...mockConfig,
-  tiles: mockConfig.tiles.map((tile) =>
-    tile.type === 'heating' ? { ...tile, rooms: [tile.rooms[0]] } : tile,
-  ),
+  tiles: mockConfig.tiles.map((tile) => {
+    if (tile.type === 'heating') return { ...tile, rooms: [tile.rooms[0]] };
+    if (tile.type === 'ac') return { ...tile, rooms: [tile.rooms[0]] };
+    return tile;
+  }),
 };
 
 /** The fixture the mock serves for a page URL's query string. */

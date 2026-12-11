@@ -20,6 +20,7 @@ import { formatTemp } from '@/lib/format.ts';
 import type { HaStore } from '@/services/ha/store.ts';
 
 import { ClimateButton, ClimateSheet } from './climate-controls.tsx';
+import { ThisRoomTag } from './room-nav.tsx';
 
 /** A heating room's state in the tile's colours: blue on schedule, red manual, else dim. */
 const TONE: Record<HeatingState, string> = {
@@ -130,11 +131,7 @@ const RoomRow = ({
     >
       <span class="flex min-w-0 items-center gap-2">
         <span class="truncate font-medium">{room.label}</span>
-        {home && (
-          <span class="shrink-0 rounded-full border border-line bg-surface px-2 text-[11px] text-fg-dim">
-            This room
-          </span>
-        )}
+        {home && <ThisRoomTag />}
       </span>
       <span class={`text-xs ${tone}`}>
         {view.usable ? HEATING_STATE_LABEL[view.state] : 'Unavailable'}

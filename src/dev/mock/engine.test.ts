@@ -16,6 +16,8 @@ const AC_SWITCHES = [
   entityId('acEconomy'),
   entityId('acQuietFan'),
 ];
+/** Every AC room's entities (the first room's sensor is the room tile's). */
+const AC_ROOMS = entityRefs({ tiles: [tileOf('ac')] }).map(({ id }) => id);
 /** Every heating entity: the house's and each room's. */
 const HEATING = entityRefs({ tiles: [tileOf('heating')] }).map(({ id }) => id);
 const CALENDARS = [
@@ -51,9 +53,7 @@ describe('createMockHa', () => {
         WEATHER,
         entityId('weatherSun'),
         entityId('weatherAlerts'),
-        AC,
-        ...AC_SWITCHES,
-        entityId('roomTemperature'),
+        ...AC_ROOMS,
         entityId('roomHumidity'),
         entityId('roomBattery'),
         ...HEATING,
@@ -149,6 +149,24 @@ describe('the mock AC', () => {
     expect(latest()[AC]?.state).toBe('off');
     await run('turn_on');
     expect(latest()[AC]?.state).toBe('heat');
+  });
+
+  it("runs each room's unit on its own, each with its own last mode", async () => {
+    const { call, latest } = await connect();
+    const [, living, bedroom] = tileOf('ac').rooms.map(
+      (r) => r.entities.climate,
+    );
+
+    expect(latest()[living!]?.state).toBe('cool');
+    expect(latest()[bedroom!]?.state).toBe('off');
+    await call('set_hvac_mode', 'climate', living!, { hvac_mode: 'dry' });
+    await call('turn_off', 'climate', living!);
+    await call('turn_on', 'climate', bedroom!);
+    await call('turn_on', 'climate', living!);
+
+    expect(latest()[bedroom!]?.state).toBe('cool');
+    expect(latest()[living!]?.state).toBe('dry');
+    expect(latest()[AC]?.state).toBe('off');
   });
 
   it('sets the target, fan and swing, keeping the rest', async () => {
