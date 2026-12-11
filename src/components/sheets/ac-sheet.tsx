@@ -77,7 +77,7 @@ export const AcSheet = ({
   ) as SwitchStates;
   // The room's own sensor when it has one, else the unit's reading.
   const sensorTemp = Number.parseFloat(room?.state ?? '');
-  const roomTemp = entities.temperature ? sensorTemp : (view.current ?? NaN);
+  const roomTemp = entities.temperature ? sensorTemp : view.current;
   const switchKeys = SWITCHES.filter(({ key }) => entities[key] !== undefined);
   const state = { view, switches };
   const [picker, setPicker] = useState<Picker>();
