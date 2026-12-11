@@ -13,6 +13,7 @@ import {
   HISTORY_HOURS,
 } from '@/components/climate/heating-history.tsx';
 import { HeatingRooms } from '@/components/climate/heating-rooms.tsx';
+import { useRoomNav } from '@/components/climate/room-nav.tsx';
 import { TargetStepper } from '@/components/climate/target-stepper.tsx';
 import { HeatWavesIcon } from '@/components/icons/heat-waves-icon.tsx';
 import {
@@ -75,57 +76,33 @@ export const HeatingSheet = ({
   store?: HaStore;
   idleMs?: number;
 }) => {
-  const [view, setView] = useState({ room: 0, list: false });
-  const { rooms } = tile;
-  const home = rooms[0];
-  const openRoom = (room: number) => setView({ room, list: false });
-  const homeButton = (back: boolean) => (
-    <ClimateButton class={PILL} onClick={() => openRoom(0)}>
-      {back ? `‹ ${home.label}` : home.label}
-    </ClimateButton>
-  );
+  const nav = useRoomNav(tile.rooms);
 
-  if (rooms.length > 1 && view.list) {
+  if (nav.list) {
     return (
       <HeatingRooms
         tile={tile}
         store={store}
         idleMs={idleMs}
         onClose={onClose}
-        onOpen={openRoom}
-        headerAction={homeButton(true)}
+        onOpen={nav.openRoom}
+        headerAction={nav.listHeader}
       />
     );
   }
-  const room = rooms[view.room] ?? home;
-  const atHome = room === home;
-  const headerAction = rooms.length > 1 && (
-    <>
-      {!atHome && homeButton(false)}
-      <ClimateButton
-        class={PILL}
-        onClick={() => setView({ room: view.room, list: true })}
-      >
-        {atHome ? `All rooms (${rooms.length})` : '‹ All rooms'}
-      </ClimateButton>
-    </>
-  );
   return (
     <HeatingRoomControls
       // A fresh set of controls per room: pending state and history are the room's.
-      key={view.room}
+      key={nav.room}
       tile={tile}
-      room={room}
+      room={tile.rooms[nav.room]!}
       store={store}
       idleMs={idleMs}
       onClose={onClose}
-      headerAction={headerAction}
+      headerAction={nav.roomHeader}
     />
   );
 };
-
-/** The header's room buttons. */
-const PILL = 'flex shrink-0 items-center gap-2 rounded-full px-5 font-medium';
 
 /**
  * One room's controls: power, the room's temperature, humidity and target,

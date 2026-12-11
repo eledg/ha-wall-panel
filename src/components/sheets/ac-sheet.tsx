@@ -9,13 +9,15 @@ import {
   type SwitchKey,
 } from '@/components/climate/ac-controls.tsx';
 import { AcPicker } from '@/components/climate/ac-picker.tsx';
+import { AcRooms } from '@/components/climate/ac-rooms.tsx';
 import {
   ClimateSheet,
   PowerButton,
 } from '@/components/climate/climate-controls.tsx';
+import { useRoomNav } from '@/components/climate/room-nav.tsx';
 import { TargetStepper } from '@/components/climate/target-stepper.tsx';
 import { FanIcon } from '@/components/icons/fan-icon.tsx';
-import type { TileConfig } from '@/config/config.ts';
+import type { AcRoomConfig, TileConfig } from '@/config/config.ts';
 import { IDLE_CLOSE_MS } from '@/config/constants.ts';
 import {
   useClimateCommands,
@@ -24,6 +26,7 @@ import {
 import { useOffline } from '@/hooks/use-offline.ts';
 import { useSnapshot } from '@/hooks/use-snapshot.ts';
 import {
+  acRoomTemperature,
   acStatus,
   modeLabel,
   optionLabel,
@@ -36,15 +39,10 @@ type Picker = 'mode' | 'fan' | 'swing';
 type SwitchStates = Record<SwitchKey, string | undefined>;
 
 /**
- * Full-screen controls for the AC, as in the design: power, the room
- * and target temperature, then mode, fan speed and swing (each opens a picker
- * of the entity's own options) and the Powerful / Economy / Quiet switches.
- *
- * A control never shows a guess. While a command waits for HA it keeps the
- * last confirmed value, dimmed, with a pulsing border, and every other control
- * is locked; turning the AC on shows placeholders until its settings arrive. If
- * the call fails the control flashes in the warning colours. Closes when the AC
- * is turned off, with the button, on Escape, or after `idleMs` without a touch.
+ * Full-screen AC controls. It opens on the room the panel is in (the tile's
+ * first). With more than one room, its header leads to the room list
+ * (`AcRooms`), and from there to any room's controls; with one it is that
+ * room's controls alone.
  */
 export const AcSheet = ({
   tile,
@@ -57,10 +55,61 @@ export const AcSheet = ({
   store?: HaStore;
   idleMs?: number;
 }) => {
-  const { entities } = tile.rooms[0];
+  const nav = useRoomNav(tile.rooms);
+
+  if (nav.list) {
+    return (
+      <AcRooms
+        tile={tile}
+        store={store}
+        idleMs={idleMs}
+        onClose={onClose}
+        onOpen={nav.openRoom}
+        headerAction={nav.listHeader}
+      />
+    );
+  }
+  return (
+    <AcRoomControls
+      // A fresh set of controls per room: pending state and pickers are the room's.
+      key={nav.room}
+      room={tile.rooms[nav.room]!}
+      store={store}
+      idleMs={idleMs}
+      onClose={onClose}
+      headerAction={nav.roomHeader}
+    />
+  );
+};
+
+/**
+ * One room's AC controls, as in the design: power, the room
+ * and target temperature, then mode, fan speed and swing (each opens a picker
+ * of the entity's own options) and the Powerful / Economy / Quiet switches.
+ *
+ * A control never shows a guess. While a command waits for HA it keeps the
+ * last confirmed value, dimmed, with a pulsing border, and every other control
+ * is locked; turning the AC on shows placeholders until its settings arrive. If
+ * the call fails the control flashes in the warning colours. Closes when the AC
+ * is turned off, with the button, on Escape, or after `idleMs` without a touch.
+ */
+const AcRoomControls = ({
+  room: { label, entities },
+  onClose,
+  store,
+  idleMs,
+  headerAction,
+}: {
+  room: AcRoomConfig;
+  onClose: () => void;
+  store: HaStore;
+  idleMs: number;
+  headerAction: ComponentChildren;
+}) => {
   const entity = useSnapshot(store, (s) => s.entities[entities.climate]);
-  const room = useSnapshot(store, (s) =>
-    entities.temperature ? s.entities[entities.temperature] : undefined,
+  const sensor = useSnapshot(
+    store,
+    (s) => s.entities[entities.temperature ?? ''],
   );
   const switchStates = useSnapshot(store, (s) =>
     SWITCHES.map(
@@ -75,9 +124,11 @@ export const AcSheet = ({
       switchStates.split(',')[i] || undefined,
     ]),
   ) as SwitchStates;
-  // The room's own sensor when it has one, else the unit's reading.
-  const sensorTemp = Number.parseFloat(room?.state ?? '');
-  const roomTemp = entities.temperature ? sensorTemp : view.current;
+  const roomTemp = acRoomTemperature(
+    view,
+    entities.temperature !== undefined,
+    sensor,
+  );
   const switchKeys = SWITCHES.filter(({ key }) => entities[key] !== undefined);
   const state = { view, switches };
   const [picker, setPicker] = useState<Picker>();
@@ -188,7 +239,7 @@ export const AcSheet = ({
       <ClimateSheet
         title={open.label}
         titleId="ac-picker-title"
-        status={tile.label}
+        status={label}
         onClose={onClose}
         onActivity={onActivity}
       >
@@ -207,12 +258,13 @@ export const AcSheet = ({
 
   return (
     <ClimateSheet
-      title={tile.label}
+      title={label}
       titleId="ac-title"
       status={acStatus(view, pending?.power)}
       warning={!view.usable}
       onClose={onClose}
       onActivity={onActivity}
+      headerAction={headerAction}
     >
       <div class="grid min-h-28 shrink-0 grid-cols-1 gap-4 min-[600px]:grid-cols-[112px_1fr]">
         <PowerButton
@@ -224,9 +276,9 @@ export const AcSheet = ({
           onClick={togglePower}
         />
         <TargetStepper
-          currentLabel={`${tile.rooms[0].label} now`}
+          currentLabel="Now"
           targetLabel="AC target"
-          current={Number.isFinite(roomTemp) ? roomTemp : undefined}
+          current={roomTemp}
           target={steps.shown}
           min={view.min}
           max={view.max}

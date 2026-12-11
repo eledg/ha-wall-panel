@@ -72,7 +72,7 @@ describe('AcTile', () => {
 
     await act(() => tile()!.click());
     const dialog = document.querySelector('dialog');
-    expect(dialog?.textContent).toContain('Office AC');
+    expect(dialog?.textContent).toContain('Office');
 
     await act(() =>
       (document.querySelector('[aria-label="Close"]') as HTMLElement).click(),

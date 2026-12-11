@@ -1,6 +1,6 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
 
-import { isUsable, num } from '@/services/ha/entity.ts';
+import { isUsable, num, parseNumber } from '@/services/ha/entity.ts';
 
 export const HVAC_LABEL: Record<string, string> = {
   off: 'Off',
@@ -102,4 +102,24 @@ export const acStatus = (
       ? 'unavailable'
       : optionLabel(view.fan);
   return `${activity} · Fan ${fan}`;
+};
+
+/** The status line of the room list: how many rooms, and how many units are on. */
+export const acRoomsStatus = (rooms: number, on: number, stale: boolean) => {
+  if (stale) return 'Last known readings · stale';
+  const running = on === 0 ? 'all off' : `${on} on`;
+  return `${rooms} rooms · ${running}`;
+};
+
+/**
+ * A room's temperature: its own sensor's when it has one (`undefined` while
+ * that reads nothing), else the unit's reading.
+ */
+export const acRoomTemperature = (
+  view: Pick<AcView, 'current'>,
+  hasSensor: boolean,
+  sensor: HassEntity | undefined,
+) => {
+  if (!hasSensor) return view.current;
+  return isUsable(sensor) ? parseNumber(sensor!.state) : undefined;
 };

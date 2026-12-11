@@ -1,4 +1,6 @@
-import { acEntitiesOf } from '@/dev/mock/entities.ts';
+import { useState } from 'preact/hooks';
+
+import { acEntitiesOf, acTileOf } from '@/dev/mock/entities.ts';
 import { Chip, Group, useMockChanges } from '@/dev/mock/ui.tsx';
 
 import type { MockPanel } from './types.ts';
@@ -10,7 +12,10 @@ export const acPanel: MockPanel = {
   title: 'AC',
   Panel: ({ mock }) => {
     useMockChanges(mock);
-    const entities = acEntitiesOf();
+    const { rooms } = acTileOf();
+    // The room the chips below act on.
+    const [room, setRoom] = useState(0);
+    const entities = acEntitiesOf(room);
     const ac = entities.climate;
     const switches = (
       [
@@ -29,6 +34,19 @@ export const acPanel: MockPanel = {
           {state && ` · fan ${String(attrs.fan_mode ?? '–')}`}
           {state && ` · swing ${String(attrs.swing_mode ?? '–')}`}
         </p>
+        {rooms.length > 1 && (
+          <Group label="Room the chips below act on">
+            {rooms.map((r, i) => (
+              <Chip
+                key={r.label}
+                active={room === i}
+                onClick={() => setRoom(i)}
+              >
+                {r.label}
+              </Chip>
+            ))}
+          </Group>
+        )}
         <Group label="HA sets mode">
           {modes.map((mode) => (
             <Chip
@@ -79,8 +97,8 @@ export const acPanel: MockPanel = {
               {`${label} unavailable`}
             </Chip>
           ))}
-          <Chip onClick={() => mock.setAcOdd(!mock.isAcOdd())}>
-            {mock.isAcOdd() ? 'Odd data (tap to fix)' : 'Odd data'}
+          <Chip onClick={() => mock.setAcOdd(!mock.isAcOdd(room), room)}>
+            {mock.isAcOdd(room) ? 'Odd data (tap to fix)' : 'Odd data'}
           </Chip>
           <Chip onClick={() => mock.setState(ac, 'off')}>AC back (off)</Chip>
         </Group>

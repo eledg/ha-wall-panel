@@ -61,15 +61,19 @@ unsupported`, `WebRTC rejected` and `WebRTC no answer` (the 5 s timeout) each fa
   notes (the F1 ones carry the promotional text the real feed has, which is dropped).
 - **Light**: HA flips the light, unavailable, back. `Make calls fail` rejects the
   next toggles, so the tile flips, reverts and flashes in the warning colours.
-- **AC**: sets the mode (or `off`), flips each switch as HA would, makes the AC
-  or the Powerful switch unavailable, shows `Odd data` (no `current_temperature`,
+- **AC**: the fixture has three rooms: Office (the panel's, off, with every
+  switch and a room sensor), Living Room (cooling, with only Powerful) and Master
+  Bedroom (off, no switches). `?rooms=one` (the heating panel's `One room`) keeps
+  only the Office. Room chips pick the room the other chips act on. They set the
+  mode (or `off`), flip each switch as HA would, make the unit or its first
+  switch unavailable, shows `Odd data` (no `current_temperature`,
   a fan mode with no label) and `Make calls fail`, so the sheet's controls revert
   and flash. The mock validates service values like HA: a target outside 16-30 or
   off the 0.5 step, or a mode the entity doesn't list, is rejected. `turn_on`
-  brings back the last mode used. Attributes live in `src/dev/mock/scenarios/ac.ts`.
+  brings back the last mode that unit used. Attributes live in `src/dev/mock/scenarios/ac.ts`.
 - **Heating**: the fixture has five rooms (Office, the panel's, then Living Room,
   Master Bedroom, Kids' Room and Spare Room); `One room (reloads)` switches to a
-  single-room house (`?rooms=one`) and back. Room chips pick the room the other
+  single-room house (for the AC too) (`?rooms=one`) and back. Room chips pick the room the other
   chips act on: Schedule, Manual, Off or Paused (power × control, as HA reports
   them), its heating power, `Room unavailable` and `Unknown target` (the climate
   without a `temperature`). Boiler demand flips on its own; the heating cloud

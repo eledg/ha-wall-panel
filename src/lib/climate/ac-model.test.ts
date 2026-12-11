@@ -1,7 +1,13 @@
 import type { HassEntity } from 'home-assistant-js-websocket';
 import { describe, expect, it } from 'vitest';
 
-import { acStatus, modeLabel, optionLabel, readAc } from './ac-model.ts';
+import {
+  acRoomsStatus,
+  acStatus,
+  modeLabel,
+  optionLabel,
+  readAc,
+} from './ac-model.ts';
 
 const entity = (
   state: string,
@@ -125,5 +131,16 @@ describe('acStatus', () => {
 
   it('warns when the entity is unavailable', () => {
     expect(acStatus({ ...on, usable: false })).toBe('AC unavailable');
+  });
+});
+
+describe('acRoomsStatus', () => {
+  it('counts the rooms and the units that are on', () => {
+    expect(acRoomsStatus(3, 1, false)).toBe('3 rooms · 1 on');
+    expect(acRoomsStatus(3, 0, false)).toBe('3 rooms · all off');
+  });
+
+  it('says when the readings are stale', () => {
+    expect(acRoomsStatus(3, 1, true)).toBe('Last known readings · stale');
   });
 });

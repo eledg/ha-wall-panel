@@ -14,6 +14,20 @@ export const acAttributes = (): Record<string, unknown> => ({
   supported_features: 425,
 });
 
+/**
+ * How the further AC rooms start: the mock's second unit is cooling a warm
+ * room, the rest are off.
+ */
+export const MOCK_AC_ROOMS: {
+  state: string;
+  target: number;
+  current: number;
+}[] = [
+  { state: 'off', target: 24, current: 24 },
+  { state: 'cool', target: 21, current: 25.5 },
+  { state: 'off', target: 22, current: 23 },
+];
+
 /** Attributes with holes and an option the tile has no label for. */
 export const acOddAttributes = (): Record<string, unknown> => {
   const { current_temperature: _current, ...rest } = acAttributes();

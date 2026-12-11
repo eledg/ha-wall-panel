@@ -22,12 +22,15 @@ const setup = async ({
   onClose = vi.fn(),
   idleMs = 30_000,
   room = {},
+  single = false,
 }: {
   on?: boolean;
   onClose?: () => void;
   idleMs?: number;
   /** Changes to the first room. */
   room?: Partial<AcRoomConfig>;
+  /** Only the first room, as a house with one unit. */
+  single?: boolean;
 } = {}) => {
   const tile = tileOf('ac');
   const [first, ...others] = tile.rooms;
@@ -43,7 +46,7 @@ const setup = async ({
           tile={{
             ...tile,
             label: 'Office AC',
-            rooms: [{ ...first, ...room }, ...others],
+            rooms: [{ ...first, ...room }, ...(single ? [] : others)],
           }}
           store={store}
           onClose={onClose}
@@ -72,7 +75,7 @@ describe('AcSheet', () => {
     await setup();
     const text = document.body.textContent;
 
-    expect(text).toContain('Office AC');
+    expect(document.getElementById('ac-title')?.textContent).toBe('Office');
     expect(text).toContain('Heating · Fan Auto');
     expect(text).toContain('Heat');
     expect(text).toContain('Auto'); // fan speed
@@ -83,10 +86,10 @@ describe('AcSheet', () => {
     }
   });
 
-  it('names the room in the current-temperature caption', async () => {
+  it('names the room in the title', async () => {
     await setup({ room: { label: 'Study' } });
 
-    expect(document.body.textContent).toContain('Study now');
+    expect(document.getElementById('ac-title')?.textContent).toBe('Study');
   });
 
   it("shows the unit's own reading without a temperature sensor", async () => {
@@ -113,7 +116,7 @@ describe('AcSheet', () => {
     const { mock } = await setup();
     await act(() => mock.controls.setState(OFFICE, '22.2', {}));
 
-    expect(document.body.textContent).toContain('Office now');
+    expect(document.body.textContent).toContain('Now');
     expect(document.body.textContent).toContain('22.2°');
     expect(document.body.textContent).not.toContain('24.0° ');
   });
@@ -161,7 +164,7 @@ describe('AcSheet', () => {
     expect(spy).toHaveBeenLastCalledWith('climate', AC, 'set_hvac_mode', {
       hvac_mode: 'cool',
     });
-    expect(document.body.textContent).toContain('Office AC');
+    expect(document.getElementById('ac-title')?.textContent).toBe('Office');
   });
 
   it('picks a fan speed', async () => {
@@ -193,7 +196,7 @@ describe('AcSheet', () => {
     await press('Back');
 
     expect(spy).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Office AC');
+    expect(document.getElementById('ac-title')?.textContent).toBe('Office');
   });
 
   it('toggles a switch', async () => {
@@ -461,6 +464,73 @@ describe('AcSheet', () => {
       await setup();
 
       expect(document.querySelector('[data-blocks-reload]')).not.toBeNull();
+    });
+  });
+
+  describe('rooms', () => {
+    const title = () => document.getElementById('ac-title')?.textContent;
+    const rooms = () => tileOf('ac').rooms;
+
+    it('has no room list with one room', async () => {
+      await setup({ single: true });
+
+      expect(title()).toBe('Office');
+      expect(document.body.textContent).not.toContain('All rooms');
+    });
+
+    it('lists every room, its own first and tagged, with its mode', async () => {
+      const { press } = await setup();
+      await press('All rooms (3)');
+
+      expect(title()).toBe('All rooms');
+      expect(document.body.textContent).toContain('3 rooms · 2 on');
+      const rows = [
+        ...document.querySelectorAll('ul[aria-label="Rooms"] button'),
+      ];
+      expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+        'Office, this room',
+        'Living Room',
+        'Master Bedroom',
+      ]);
+      expect(rows[0]?.textContent).toContain('This room');
+      expect(rows[1]?.textContent).toContain('Cool');
+      expect(rows[1]?.textContent).toContain('21.0°');
+      expect(rows[1]?.textContent).toContain('25.5°');
+      expect(rows[2]?.textContent).toContain('Off');
+    });
+
+    it("opens a room and acts on that room's unit alone", async () => {
+      const { press, spy } = await setup();
+      await press('All rooms (3)');
+      await press('Living Room');
+
+      expect(title()).toBe('Living Room');
+      // The room's own switch, and none it does not have.
+      expect(document.body.textContent).toContain('Powerful');
+      expect(document.body.textContent).not.toContain('Economy');
+      await press('AC power');
+
+      expect(spy).toHaveBeenCalledWith(
+        'climate',
+        rooms()[1]!.entities.climate,
+        'turn_off',
+      );
+      expect(spy).not.toHaveBeenCalledWith('climate', AC, 'turn_off');
+    });
+
+    it('goes back to the list and to its own room from another', async () => {
+      const { press } = await setup();
+      await press('All rooms (3)');
+      await press('Master Bedroom');
+      await press('‹ All rooms');
+      expect(title()).toBe('All rooms');
+
+      await press('‹ Office');
+      expect(title()).toBe('Office');
+      await press('All rooms (3)');
+      await press('Master Bedroom');
+      await press('Office');
+      expect(title()).toBe('Office');
     });
   });
 });
