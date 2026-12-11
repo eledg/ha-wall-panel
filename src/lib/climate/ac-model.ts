@@ -107,7 +107,8 @@ export const acStatus = (
 /** The status line of the room list: how many rooms, and how many units are on. */
 export const acRoomsStatus = (rooms: number, on: number, stale: boolean) => {
   if (stale) return 'Last known readings · stale';
-  return `${rooms} rooms · ${on === 0 ? 'all off' : `${on} on`}`;
+  const running = on === 0 ? 'all off' : `${on} on`;
+  return `${rooms} rooms · ${running}`;
 };
 
 /**
