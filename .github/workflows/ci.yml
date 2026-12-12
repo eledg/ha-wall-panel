@@ -70,7 +70,7 @@ jobs:
         with:
           name: coverage
           path: coverage
-      - uses: ./.github/actions/sonar-scan
+      - uses: eledg/github-actions/sonar-scan@v1
         with:
           sonar-token: ${{ secrets.SONAR_TOKEN }}
           wait-for-quality-gate: true
